@@ -1,5 +1,5 @@
 {
-  "count": 149,
+  "count": 150,
   "icons": [
     "com.echohn.openclip.due",
     "com.echohn.openclip.omnifocus",
@@ -23,6 +23,7 @@
     "com.openclip.charactercount",
     "com.openclip.cleanemdashes",
     "com.openclip.cleanlink",
+    "com.openclip.code-image",
     "com.openclip.codeblock",
     "com.openclip.colorpeek",
     "com.openclip.constantcase",
@@ -611,6 +612,117 @@
         "清理链接",
         "链接",
         "去参数"
+      ],
+      "subActions": []
+    },
+    "com.openclip.code-image": {
+      "id": "com.openclip.code-image",
+      "pkgName": "CodeImage.openclipext",
+      "name": "Code Image",
+      "description": "Turn selected code into styled PNG or SVG images with 12 themes, offline.",
+      "author": "OpenClip Team",
+      "version": "1.0.0",
+      "minOpenClipVersion": "1.7.0",
+      "actionType": "Shell Script",
+      "sourceURL": "https://github.com/ganeshmshetty/openclip-extensions/tree/main/raw/CodeImage.openclipext",
+      "hasAuthoredReadme": true,
+      "readmeMarkdown": "# Code Image\n\nTurn any selected code snippet into a styled PNG or SVG image card, completely offline.\n\n## Features\n\n- **12 built-in themes**: Choose from classic frosted gradients (`Breeze`, `Candy`, `Crimson`, `Midnight`, `Sunset`, `Meadow`), architectural frames (`Blueprint`, `Emerald`, `Glass`, `Bitmap`), and minimal styles (`Noir`, `Sand`).\n- **Dark & Light modes**: Every theme adapts its window tint, highlight rim, and syntax palette to Dark or Light mode.\n- **Automatic language detection**: Highlights 26 common programming languages offline with `highlight.js` and automatically dedents copied snippets.\n- **Native PNG & SVG export**: Renders crisp `1x`, `2x`, or `3x` PNGs and SVGs directly in OpenClip's preview card for one-click Copy, Save, or drag-and-drop.\n\n## Configuration\n\n- **Theme**: Pick from 12 unified backdrop, frame, and syntax themes.\n- **Dark mode**: Switch between Dark and Light appearance.\n- **Show background**: Toggle the outer backdrop and padding on or off.\n- **Show line numbers**: Toggle the line-number gutter.\n- **Padding (pixels)**: Choose `16`, `32`, `64`, or `128`.\n- **Window title (optional)**: Set a custom centered header title (defaults to the detected language).\n- **Format**: Export as `png` (default) or `svg`.\n- **PNG scale multiplier**: Choose `1`, `2` (default), or `3`.",
+      "options": [
+        {
+          "identifier": "theme",
+          "label": "Theme",
+          "type": "multiple",
+          "default": "Breeze",
+          "values": [
+            "Breeze",
+            "Blueprint",
+            "Emerald",
+            "Glass",
+            "Bitmap",
+            "Candy",
+            "Crimson",
+            "Midnight",
+            "Sunset",
+            "Meadow",
+            "Noir",
+            "Sand"
+          ],
+          "description": ""
+        },
+        {
+          "identifier": "darkMode",
+          "label": "Dark mode",
+          "type": "boolean",
+          "default": "true",
+          "description": ""
+        },
+        {
+          "identifier": "background",
+          "label": "Show background",
+          "type": "boolean",
+          "default": "true",
+          "description": ""
+        },
+        {
+          "identifier": "lineNumbers",
+          "label": "Show line numbers",
+          "type": "boolean",
+          "default": "false",
+          "description": ""
+        },
+        {
+          "identifier": "padding",
+          "label": "Padding (pixels)",
+          "type": "multiple",
+          "default": "64",
+          "values": [
+            "16",
+            "32",
+            "64",
+            "128"
+          ],
+          "description": ""
+        },
+        {
+          "identifier": "title",
+          "label": "Window title (optional)",
+          "type": "string",
+          "default": "",
+          "description": ""
+        },
+        {
+          "identifier": "format",
+          "label": "Format",
+          "type": "multiple",
+          "default": "png",
+          "values": [
+            "png",
+            "svg"
+          ],
+          "description": ""
+        },
+        {
+          "identifier": "scale",
+          "label": "PNG scale multiplier",
+          "type": "multiple",
+          "default": "2",
+          "values": [
+            "1",
+            "2",
+            "3"
+          ],
+          "description": ""
+        }
+      ],
+      "keywords": [
+        "code",
+        "image",
+        "screenshot",
+        "png",
+        "svg",
+        "snippet",
+        "share",
+        "card"
       ],
       "subActions": []
     },
