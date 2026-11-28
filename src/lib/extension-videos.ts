@@ -11,6 +11,7 @@
 import { mediaURL } from './media';
 
 export const EXTENSION_PREVIEW_VIDEOS: Record<string, string> = {
+  'com.openclip.code-image': mediaURL('extensions/com.openclip.code-image.mp4'),
   'com.openclip.quickdecision': mediaURL('extensions/com.openclip.quickdecision.mp4'),
   'com.openclip.render-mermaid': mediaURL('extensions/com.openclip.render-mermaid.mp4'),
   'com.openclip.shortenlink': mediaURL('extensions/com.openclip.shortenlink.mp4'),
