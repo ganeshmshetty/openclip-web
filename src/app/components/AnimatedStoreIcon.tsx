@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { animate, createScope, createTimeline, spring, type Scope } from 'animejs';
 
 /**
@@ -39,11 +39,9 @@ const CSS = `
 export default function AnimatedStoreIcon({
   className,
   inFocus,
-  children,
 }: {
   className?: string;
   inFocus?: boolean;
-  children?: ReactNode;
 }) {
   const svgRef = useRef<SVGSVGElement>(null);
   const roofRef = useRef<SVGGElement>(null);
@@ -188,7 +186,6 @@ export default function AnimatedStoreIcon({
       <g ref={roofRef} className="asi-roof">
         <path className="asi-roof-fill" d={ROOF_PATH} />
       </g>
-      {children}
     </svg>
   );
 }

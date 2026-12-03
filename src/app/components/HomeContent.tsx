@@ -8,7 +8,7 @@ import Footer from './Footer';
 import PromoVideo from './PromoVideo';
 import FeatureRows, { ExtensionsHighlight } from './FeatureRows';
 import SelectingRibbon from './SelectingRibbon';
-import { ClipsStrip } from './DeskScene';
+import { ClipsStrip } from './ClipsStrip';
 import { ArrowRight, ArrowUpRight, Quote, Heart, Plus } from 'lucide-react';
 import { DownloadPill, BrewPill } from './CtaPills';
 

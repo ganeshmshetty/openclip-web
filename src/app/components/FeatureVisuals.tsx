@@ -175,7 +175,7 @@ export function PaletteVisual({
   }, [inFocus]);
 
   return (
-    <div ref={rootRef} className={`feature-visual ${className}`}>
+    <div ref={rootRef} className={`inline-flex items-center ${className}`}>
       <style>{CSS}</style>
       <div className="pv-tray">
         {KEYS.map((key) => (

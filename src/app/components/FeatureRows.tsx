@@ -49,9 +49,7 @@ export default function FeatureRows() {
     <section className="section-shell py-8 sm:py-14 md:py-16">
       <div
         ref={rowRef}
-        className={`feature-row overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/60 grid grid-cols-1 divide-y divide-[var(--border-subtle)] md:grid-cols-2 md:divide-y-0 md:divide-x ${
-          inFocus ? 'is-focus' : ''
-        }`}
+        className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/60 grid grid-cols-1 divide-y divide-[var(--border-subtle)] md:grid-cols-2 md:divide-y-0 md:divide-x"
       >
         {/* 1. AI */}
         <article className="relative p-6 sm:p-8 md:p-10">
