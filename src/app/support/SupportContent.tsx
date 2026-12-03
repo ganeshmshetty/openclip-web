@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import Navbar from '../components/Navbar';
 import { Star, ArrowUpRight, MessageSquareHeart } from 'lucide-react';
@@ -77,9 +77,95 @@ const FREE_WAYS = [
   { icon: null, label: 'Share on X', href: 'https://x.com/pandannzo' },
 ];
 
+interface Supporter {
+  id: string;
+  name: string;
+  href: string;
+  avatar: string;
+  initials: string;
+  fallbackBg: string;
+}
+
+const SUPPORTERS: Supporter[] = [
+  {
+    id: 'matej-baco',
+    name: 'Matej Bačo (@Meldiron)',
+    href: 'https://github.com/meldiron',
+    avatar: 'https://avatars.githubusercontent.com/u/19310830?v=4&s=80',
+    initials: 'MB',
+    fallbackBg: '#2983fd',
+  },
+  {
+    id: 'juan-carlos',
+    name: 'Juan Carlos — Buy Me a Coffee',
+    href: 'https://buymeacoffee.com/ganeshmshetty/t/7060855',
+    avatar: 'https://cdn.buymeacoffee.com/uploads/profile_pictures/default/v2/C9A46D/JC.png',
+    initials: 'JC',
+    fallbackBg: '#C9A46D',
+  },
+  {
+    id: 'bmc-someone-1',
+    name: 'Supporter — Buy Me a Coffee',
+    href: 'https://buymeacoffee.com/ganeshmshetty',
+    avatar: 'https://cdn.buymeacoffee.com/uploads/profile_pictures/default/v2/B3DDD1/SO.png',
+    initials: 'SO',
+    fallbackBg: '#B3DDD1',
+  },
+  {
+    id: 'bmc-someone-2',
+    name: 'Supporter (“Great app! thanks for building this”) — Buy Me a Coffee',
+    href: 'https://buymeacoffee.com/ganeshmshetty',
+    avatar: 'https://cdn.buymeacoffee.com/uploads/profile_pictures/default/v2/EFC16D/SO.png',
+    initials: 'SO',
+    fallbackBg: '#EFC16D',
+  },
+  {
+    id: 'bmc-someone-3',
+    name: 'Supporter (“Thank you for OpenClip.”) — Buy Me a Coffee',
+    href: 'https://buymeacoffee.com/ganeshmshetty',
+    avatar: 'https://cdn.buymeacoffee.com/uploads/profile_pictures/default/v2/B6CDBD/SO.png',
+    initials: 'SO',
+    fallbackBg: '#B6CDBD',
+  },
+];
+
+function SupporterAvatar({ supporter }: { supporter: Supporter }) {
+  const [failed, setFailed] = useState(false);
+
+  return (
+    <a
+      href={supporter.href}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={supporter.name}
+      aria-label={supporter.name}
+      className="relative flex h-8 w-8 items-center justify-center overflow-hidden rounded-full ring-1 ring-[var(--border-subtle)] transition-transform duration-150 hover:-translate-y-0.5 hover:ring-[var(--accent)]"
+      style={{ backgroundColor: supporter.fallbackBg }}
+    >
+      {failed ? (
+        <span className="text-[11px] font-semibold text-white/95 select-none">
+          {supporter.initials}
+        </span>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={supporter.avatar}
+          alt={supporter.name}
+          width={32}
+          height={32}
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(true)}
+          className="h-full w-full object-cover"
+        />
+      )}
+    </a>
+  );
+}
+
 export default function SupportContent() {
   return (
-    <div className="h-dvh flex flex-col justify-between overflow-y-auto lg:overflow-hidden bg-[var(--bg-app)] selection:bg-[var(--accent)] selection:text-white">
+    <div className="min-h-dvh flex flex-col justify-between bg-[var(--bg-app)] selection:bg-[var(--accent)] selection:text-white">
       <Navbar />
 
       <main className="flex-1 flex flex-col justify-center px-4 sm:px-6 py-8 max-w-2xl mx-auto w-full">
@@ -139,7 +225,7 @@ export default function SupportContent() {
         </div>
 
         {/* Free ways to help — no money involved, so it sits below the fold of the ask. */}
-        <div className="mt-8 pt-6 border-t border-[var(--border-subtle)]">
+        <div className="mt-7 pt-5 border-t border-[var(--border-subtle)]">
           <p className="text-[12.5px] font-medium text-[var(--text-tertiary)]">
             Free ways to help
           </p>
@@ -155,6 +241,18 @@ export default function SupportContent() {
                 {icon}
                 <span>{label}</span>
               </a>
+            ))}
+          </div>
+        </div>
+
+        {/* Already supported */}
+        <div className="mt-7 pt-5 border-t border-[var(--border-subtle)]">
+          <p className="text-[12.5px] font-medium text-[var(--text-tertiary)]">
+            Supported by
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2.5">
+            {SUPPORTERS.map((supporter) => (
+              <SupporterAvatar key={supporter.id} supporter={supporter} />
             ))}
           </div>
         </div>

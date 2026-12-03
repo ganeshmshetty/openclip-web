@@ -79,7 +79,7 @@ function isNewRelease(ext: ExtensionItem): boolean {
 // next-most-recently-added so a quiet catalogue still shows the latest additions. Never empty while
 // the catalogue has items.
 function newSelection(exts: ExtensionItem[]): ExtensionItem[] {
-  const sorted = [...exts].sort(byAddedNewest);
+  const sorted = exts.toSorted(byAddedNewest);
   const windowed = sorted.filter(isNewRelease);
   return windowed.length >= MIN_NEW_COUNT ? windowed : sorted.slice(0, MIN_NEW_COUNT);
 }
@@ -362,7 +362,7 @@ export default function ExtensionsContent({ extensions, featuredIDs }: Props) {
   // extension should still be flagged as "Updated" in All/Popular.
   const recentIDSet = useMemo(() => {
     return new Set(
-      extensions.slice().sort(byNewest).slice(0, 10).map((e) => e.id.toLowerCase())
+      extensions.toSorted(byNewest).slice(0, 10).map((e) => e.id.toLowerCase())
     );
   }, [extensions]);
 
