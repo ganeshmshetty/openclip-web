@@ -80,7 +80,14 @@
   --pele-accent: var(--accent);
   --pele-radius: 6px;
 
-  color-scheme: light;
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
 }
 
 [data-theme="dark"] {
@@ -125,8 +132,6 @@
     0 1px 2px rgba(0, 0, 0, 0.4),
     0 0 0 0.5px rgba(255, 255, 255, 0.08),
     inset 0 1px 0 rgba(255, 255, 255, 0.07);
-
-  color-scheme: dark;
 }
 
 * {
@@ -1286,18 +1291,13 @@ body {
   box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.25);
 }
 
-/* ── Feature rows: the row in view comes into focus ── */
+/* ── Feature rows ── */
 @media (min-width: 768px) {
-  .feature-row { transition: opacity 0.18s ease-out; opacity: 0.4; }
-  .feature-row.is-focus { opacity: 1; }
   .feature-media {
-    transform: scale(0.82);
     transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.25, 1);
   }
-  .feature-row.is-focus .feature-media { transform: scale(1.04); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .feature-row { opacity: 1; transition: none; }
   .feature-media { transform: none; transition: none; }
 }
 

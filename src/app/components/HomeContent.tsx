@@ -6,10 +6,10 @@ import { motion, AnimatePresence } from 'motion/react';
 import Navbar from './Navbar';
 import Footer from './Footer';
 import PromoVideo from './PromoVideo';
-import FeatureRows from './FeatureRows';
+import FeatureRows, { ExtensionsHighlight } from './FeatureRows';
 import SelectingRibbon from './SelectingRibbon';
-import DeskScene from './DeskScene';
-import { ArrowRight, ArrowUpRight, Quote, Heart, Blocks, Plus } from 'lucide-react';
+import { ClipsStrip } from './DeskScene';
+import { ArrowRight, ArrowUpRight, Quote, Heart, Plus } from 'lucide-react';
 import { DownloadPill, BrewPill } from './CtaPills';
 
 interface FAQItem {
@@ -272,7 +272,7 @@ export default function HomeContent() {
 
       <main className="flex-1">
         <section className="home-hero relative pb-6 sm:pb-8">
-          <DeskScene />
+          <div className="desk-grid pointer-events-none absolute inset-0" aria-hidden="true" />
           <div className="section-shell pointer-events-none relative z-10 text-center [&_a]:pointer-events-auto [&_button]:pointer-events-auto">
             <h1
               className="home-hero-title font-semibold tracking-[-0.055em] leading-[1.04] text-[var(--text-primary)]"
@@ -284,7 +284,7 @@ export default function HomeContent() {
             <p
               className="mx-auto mt-3 max-w-[34rem] text-balance text-[17px] font-normal leading-[1.55] text-[var(--text-secondary)] sm:mt-4 sm:text-[19px]"
             >
-              select text. get things done. free and open source.
+              Select text. Get things done. Free and open source.
             </p>
 
             <div className="mt-7 flex flex-col items-center" data-nosnippet="true">
@@ -310,21 +310,24 @@ export default function HomeContent() {
         {/* ── Feature rows ── */}
         <FeatureRows />
 
+        {/* ── Horizontal clips strip ── */}
+        <ClipsStrip />
+
+        {/* ── Extensions / Clip Store ── */}
+        <ExtensionsHighlight />
+
         {/* ── FAQ Section (two-column: questions left, answers right) ── */}
-        <section className="section-shell py-16 sm:py-24">
+        <section className="section-shell py-12 sm:py-20">
           <div className="grid gap-y-8 sm:grid-cols-12 sm:gap-x-12">
             <div className="sm:col-span-5">
-              <h2 className="section-title">before you install.</h2>
+              <h2 className="section-title">Before you install.</h2>
               <p className="section-sub mt-3">
-                what OpenClip reads, what it keeps, and what it costs (nothing).
+                What OpenClip reads, what it keeps, and what it costs (nothing).
               </p>
 
               <div className="mt-6 flex flex-col items-start gap-2.5 text-[13px] font-semibold text-[var(--accent)]">
                 <Link href="/docs/getting-started" className="inline-flex items-center gap-1.5 hover:text-[var(--accent-hover)] transition-colors">
                   Read the quick start <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-                <Link href="/extensions" className="inline-flex items-center gap-1.5 hover:text-[var(--accent-hover)] transition-colors">
-                  Browse extensions <Blocks className="w-3.5 h-3.5" />
                 </Link>
               </div>
             </div>
@@ -338,9 +341,9 @@ export default function HomeContent() {
         {/* ── Testimonials — real comments, linked to source ── */}
         <section className="section-shell py-16 sm:py-24">
           <div className="mb-10 text-center">
-            <h2 className="section-title">people who switched.</h2>
+            <h2 className="section-title">People who switched.</h2>
             <p className="section-sub mx-auto mt-3 max-w-md">
-              real posts from Reddit and supporters, unedited and linked.
+              Real posts from Reddit and supporters, unedited and linked.
             </p>
           </div>
 
