@@ -107,6 +107,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${inter.variable} h-full`} suppressHydrationWarning>
       <head>
+        <meta name="color-scheme" content="light dark" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
@@ -155,10 +156,15 @@ export default function RootLayout({
               (function() {
                 try {
                   var saved = localStorage.getItem('openclip-theme');
+                  var meta = document.querySelector('meta[name="color-scheme"]');
+                  var mode = (saved === 'light' || saved === 'dark') ? saved : null;
+                  if (meta) meta.setAttribute('content', mode || 'light dark');
                   var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-                  if (saved === 'dark' || (!saved && prefersDark)) {
+                  var resolved = mode || (prefersDark ? 'dark' : 'light');
+                  document.documentElement.setAttribute('data-theme', resolved);
+                  if (resolved === 'dark') {
                     document.documentElement.classList.add('dark');
-                  } else if (saved === 'light') {
+                  } else {
                     document.documentElement.classList.remove('dark');
                   }
                 } catch (e) {}

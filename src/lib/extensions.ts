@@ -117,7 +117,8 @@ export function readBakedCatalog(): BakedCatalog {
       baked = JSON.parse(readFileSync(file, 'utf-8')) as BakedCatalog;
     } catch (err) {
       throw new Error(
-        `Baked extensions catalog missing at ${file}; run \`bun run build-extensions-api\` first (${(err as Error).message})`
+        `Baked extensions catalog missing at ${file}; run \`bun run build-extensions-api\` first (${(err as Error).message})`,
+        { cause: err }
       );
     }
   }

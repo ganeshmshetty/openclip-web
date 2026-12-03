@@ -58,7 +58,7 @@ export function buildExtensionsPage(
     return (b.version || '').localeCompare(a.version || '', undefined, { numeric: true });
   };
   const nonFeatured = catalog.filter((e) => !featuredIdSet.has(e.id.toLowerCase()));
-  const newShowcase = nonFeatured.slice().sort(byRecency).slice(0, 4);
+  const newShowcase = nonFeatured.toSorted(byRecency).slice(0, 4);
 
   let filtered = catalog;
 
@@ -74,9 +74,9 @@ export function buildExtensionsPage(
 
   // Support server-side popular and new sorting/filtering
   if (filter === 'popular') {
-    filtered = [...filtered].sort((a, b) => (b.downloadCount || 0) - (a.downloadCount || 0));
+    filtered = filtered.toSorted((a, b) => (b.downloadCount || 0) - (a.downloadCount || 0));
   } else if (filter === 'new') {
-    filtered = [...filtered].sort(byRecency);
+    filtered = filtered.toSorted(byRecency);
   }
 
   const totalCount = filtered.length;

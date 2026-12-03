@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
 type Theme = 'light' | 'dark';
 
@@ -10,61 +10,87 @@ interface ThemeContextType {
   toggleTheme: () => void;
 }
 
+const STORAGE_KEY = 'openclip-theme';
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
+
+function readStoredTheme(): Theme | null {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    return saved === 'light' || saved === 'dark' ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+function getSystemTheme(): Theme {
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function applyTheme(resolvedTheme: Theme, override: Theme | null) {
+  const root = document.documentElement;
+  root.setAttribute('data-theme', resolvedTheme);
+  root.classList.toggle('dark', resolvedTheme === 'dark');
+  const meta = document.querySelector('meta[name="color-scheme"]');
+  if (meta) {
+    meta.setAttribute('content', override ?? 'light dark');
+  }
+}
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>('dark');
-  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    const saved = localStorage.getItem('openclip-theme') as Theme | null;
-    if (saved && (saved === 'light' || saved === 'dark')) {
-      setThemeState(saved);
-      applyTheme(saved);
-    } else {
-      // Automatic system theme detection
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      const initial = prefersDark ? 'dark' : 'light';
-      setThemeState(initial);
-      applyTheme(initial);
-    }
-    setMounted(true);
+    const sync = () => {
+      const override = readStoredTheme();
+      const resolved = override ?? getSystemTheme();
+      setThemeState(resolved);
+      applyTheme(resolved, override);
+    };
 
-    // Listen to system changes if user hasn't explicitly overridden
+    sync();
+
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
     const handleSystemChange = (e: MediaQueryListEvent) => {
-      const savedOverride = localStorage.getItem('openclip-theme');
-      if (!savedOverride) {
-        const newTheme = e.matches ? 'dark' : 'light';
-        setThemeState(newTheme);
-        applyTheme(newTheme);
+      if (!readStoredTheme()) {
+        const next: Theme = e.matches ? 'dark' : 'light';
+        setThemeState(next);
+        applyTheme(next, null);
+      }
+    };
+
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === STORAGE_KEY) {
+        sync();
       }
     };
 
     mediaQuery.addEventListener('change', handleSystemChange);
-    return () => mediaQuery.removeEventListener('change', handleSystemChange);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      mediaQuery.removeEventListener('change', handleSystemChange);
+      window.removeEventListener('storage', handleStorage);
+    };
   }, []);
 
-  const applyTheme = (targetTheme: Theme) => {
-    const root = document.documentElement;
-    root.setAttribute('data-theme', targetTheme);
-    if (targetTheme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-  };
-
-  const setTheme = (newTheme: Theme) => {
+  const setTheme = useCallback((newTheme: Theme) => {
+    const system = getSystemTheme();
+    const override: Theme | null = newTheme === system ? null : newTheme;
     setThemeState(newTheme);
-    localStorage.setItem('openclip-theme', newTheme);
-    applyTheme(newTheme);
-  };
+    try {
+      if (override) {
+        localStorage.setItem(STORAGE_KEY, override);
+      } else {
+        localStorage.removeItem(STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage failures; theme still applies for this session.
+    }
+    applyTheme(newTheme, override);
+  }, []);
 
-  const toggleTheme = () => {
-    const next = theme === 'dark' ? 'light' : 'dark';
-    setTheme(next);
-  };
+  const toggleTheme = useCallback(() => {
+    setTheme(theme === 'dark' ? 'light' : 'dark');
+  }, [theme, setTheme]);
 
   return (
     <ThemeContext.Provider value={{ theme, setTheme, toggleTheme }}>
