@@ -33,6 +33,9 @@ xcrun stapler validate /Applications/OpenClip.app
 
 OpenClip uses the macOS Accessibility API (`AXUIElement`) to read the text you select without touching your clipboard.
 
+> [!NOTE]
+> On macOS 27 and later, System Settings calls this permission **Device Control and Data Access**.
+
 1. On first launch, OpenClip asks for Accessibility permission. Click **Open System Settings**.
 2. Go to **Privacy & Security > Accessibility**.
 3. Turn on the switch next to **OpenClip**.
@@ -50,4 +53,4 @@ The first time you open OpenClip it shows a four-step setup:
 3. **Extensions** offers a few useful ones, such as translation, word count, and speech, each with a one-click install.
 4. **Try it** is a small sandbox where you can select text and see the real action bar.
 
-You can skip any step. Finishing setup starts text-selection monitoring. After that you can open the popup at any time with the global shortcut (**⌥⌘C** by default), set up AI providers in **Preferences > AI**, and change the popup's look in **Preferences > Appearance**.
+You can skip any step. Finishing setup starts text-selection monitoring. After that you can open the popup at any time with the global shortcut (**⌥⌘C** by default), set up AI providers in **Preferences > AI**, and change the popup's look in **Preferences > Customize**.

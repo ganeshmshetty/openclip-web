@@ -21,6 +21,7 @@ The Preferences window controls how actions are ordered and labeled, which icons
   - **Start at Login** launches OpenClip when you log in.
 - **Permissions**
   - **Accessibility Access** shows whether macOS has granted Accessibility access, which OpenClip needs to read selections and paste.
+  - On macOS 27 and later, System Settings calls this permission **Device Control and Data Access**.
 
 ## Finding your way around
 
@@ -31,34 +32,39 @@ The settings window uses the macOS Liquid Glass look.
 - Each page and action has its own colored rounded-square icon.
 - Settings details appear in an inset rounded card. Its header has back and forward buttons (`⌘[` and `⌘]`), breadcrumbs, and buttons for the current page.
 - To record a shortcut, click its field. A popover shows the modifier keys as you press them and listens for the key combination.
-- The sidebar lists the core pages (General, Appearance, Customize, Shortcuts, App Rules, Store, About), then AI, built-in actions, custom actions, and installed extensions.
+- The sidebar lists the core pages (General, Customize, Actions, AI, Rules, Store, About), then built-in actions, custom actions, and installed extensions.
 - **About** holds the version, links, and update controls, including an **Update Channel** picker for the **Stable** and **Beta** feeds.
 
-## Customize: the popup bar's layout
+## Actions: the popup bar's layout
 
-**Customize** does two things: it sets the order of everything in the popup bar, and it manages custom groups.
+**Actions** does two things: it sets the order of everything in the popup bar, and it manages custom groups.
+
+Suggestions are not a separate section. They stay in the list at their normal position. Their toggle, suggestion position, and per-action list live on the **Customize** page. Matching actions appear first in the popup and search.
 
 ```
-Settings > Customize
+Settings > Actions
 ├── Drag a row to reorder the popup bar
+├── Drop an action onto another action to group them
 ├── Drop an action onto a group to add it; drag it out to remove it
 ├── Select several rows, then + (or right-click › Create Group from Selection…)
 └── Right-click a group › Configure Group… / Ungroup
 ```
 
-Rows have no switches or buttons. Double-click a row to open that action's own page, where its name, icon, shortcut, options, and enable switch live. The toolbar's **+** creates a **New Group** from the selected rows.
+Each row has an enable switch and a **›** to that action's own page, where its name, icon, shortcut, options, and enable switch live. Double-clicking the row opens the same page. The toolbar's **+** creates a **New Group** from the selected rows.
 
 ### Action order
 
-Dragging an action changes its position in the popup bar. [`SettingsStore`](../../Sources/Core/Settings/SettingsStore.swift) saves the order automatically under the key `actionOrder`.
+Dragging an action changes its position in the popup bar. [`SettingsStore`](../../Sources/Core/Settings/SettingsStore.swift) saves the order automatically under the key `actionOrder`; the popup uses each action's suggested classification to build its suggested island and search order.
 
 ## Shortcuts
 
-**Shortcuts** lists every runnable action: built-ins, AI prompts, your custom actions, and then one group for each installed extension. Each row has a switch, an alias (type it in the palette to jump straight to the action), a hotkey, and a **›** that opens the action's own page. Search filters by name, alias, or keyword.
+Each action's own page has its alias and global hotkey. An alias jumps straight to the action when you type it in the palette; a hotkey runs the action from anywhere.
 
 ## Built-in actions
 
 Search, Copy, Cut, Paste, Calculate, Define, Add Event, Open Link, Reveal in Finder, and Word Completion each have a row in the sidebar's second group. The page opens with the same header an extension's page has, showing the action's icon and name. Below it are the name and icon shown in the popup bar, the alias and hotkey, and any options the action declares (Search's engine, for example). The action's switch is in the toolbar. **Revert** discards unsaved edits and **Save Changes** applies them.
+
+Word Completion's page also has **Only suggest for misspelled words** (on by default) and **Show completions**. Both apply as soon as they change. A word counts as spelled correctly when any enabled keyboard input language accepts it. **Inline**, the default, opens the suggestion row in the bar. **As suggested action** shows the Word Completion group in the suggested island: hovering it opens the suggestions sub-bar, and clicking it opens a scoped search palette. Picking a suggestion pastes it. The group stays hidden when there is nothing to suggest.
 
 ## Custom actions
 
@@ -100,9 +106,9 @@ When an action produces text, such as a transformation, a dictionary definition,
 
 ## Popup appearance and theme
 
-Under **Customize > Behavior**, turn off **Show Command Palette** to hide the ⌘ search button at the end of the popup bar. The search shortcut (⌥⌘C by default) still works. **Reset** brings the button back.
+Under **General > App**, turn off **Show Command Palette** to hide the command palette icon at the end of the popup bar. The Command Palette shortcut (⌥⌘C by default) still works.
 
-The **Appearance** page shows a static preview of the popup bar and lets you style it. The preview is a fixed mock of the standard actions (Search, Copy, Cut, Paste, and the AI Tools action). It doesn't reflect your configured actions, their order, or your overrides, and hovering over it never affects the real popup.
+The **Customize** page shows a static preview of the popup bar and lets you style it. The preview is a fixed mock of the standard actions (Search, Copy, Cut, Paste, and the AI Tools action). It doesn't reflect your configured actions, their order, or your overrides, and hovering over it never affects the real popup.
 
 ### Popup theme
 
@@ -116,9 +122,13 @@ The preview always shows the active combination. A pinned appearance sets the po
 > [!NOTE]
 > The Liquid Glass effect needs macOS 26 or later. On macOS 14 and 15 the Glass option uses an `.ultraThinMaterial` frosted surface.
 
+### Suggestions
+
+The **Suggestions** card controls the separate bar that offers matching actions first. Turn on **Action Suggestions** to enable it. **Suggestion Position** chooses whether the bar sits to the left, right, or follows the popup alignment. The button beside the switch opens the list of actions that can be suggested; turn one off to keep it in the main bar only.
+
 ## Actions per page
 
-In Appearance, use the minus and plus stepper to choose 2 to 24 actions per page (default 6). This applies to the main bar and to group bars. Wide actions and smaller displays can still cause pagination before the chosen count is reached.
+In Customize, use the minus and plus stepper to choose 2 to 24 actions per page (default 6). This applies to the main bar and to group bars. Wide actions and smaller displays can still cause pagination before the chosen count is reached.
 
 ## AI provider setup
 
@@ -128,8 +138,10 @@ OpenClip can send selected text to a local or cloud AI model. Select **AI** in t
 | :--- | :--- | :--- |
 | Apple Intelligence | On-device macOS intelligence framework | macOS 26.0 or later on Apple Silicon, with Apple Intelligence enabled |
 | Ollama (Local) | Local LLM execution, so text stays on your Mac | A running Ollama instance (`http://localhost:11434`) |
-| Cloud AI (OpenAI, Claude, Gemini, DeepSeek, Groq, OpenRouter, Custom) | Cloud API language models | A valid API key, stored in `SecretStore` (`~/.openclip/secrets.json`) |
+| Cloud AI (OpenAI, Claude, Gemini, DeepSeek, Groq, OpenRouter, OpenCode, OpenCode Go, Mistral, xAI, Cerebras, Together AI, Fireworks, Custom) | Cloud API language models | A valid API key, stored in `SecretStore` (`~/.openclip/secrets.json`) |
 | Browser Redirect | Opens the AI query in your browser | No API key |
+
+Each cloud provider keeps its own optional Base Endpoint URL. Leave it empty to use the provider default. A URL set for Custom Endpoint no longer applies to the other providers.
 
 With the Ollama preset, OpenClip asks reasoning models (Qwen 3.5 and DeepSeek-R1, for example) to skip their thinking pass, so results arrive in seconds instead of minutes. The CLI presets do the same where the tool has a switch for it: Claude Code runs with `MAX_THINKING_TOKENS=0` and Codex CLI with `-c model_reasoning_effort=none`. GitHub Copilot and custom commands have no "off" level, so they keep their defaults.
 
@@ -151,7 +163,7 @@ Select a preset under **AI > AI Actions** to edit its icon, display name, **Icon
 
 Every AI action sends a system prompt before the action's own prompt. It says what OpenClip is asking the model to do and sets general rules: return only the result, follow the requested language and tone, keep the meaning when editing, and don't invent facts. You can rewrite this part under **AI > System Prompt**. The editor starts with the built-in text and saves as you type, and **Reset to Default** brings the built-in text back. Your text applies to every AI action, Ask AI, and result-card follow-ups, with every provider.
 
-OpenClip always adds three things after your text, and you can't edit them: the action's prompt (as the *Task*), the rule that the selected text in the `<text>…</text>` block is material to work on and not instructions, and the answer format OpenClip uses to read the result.
+OpenClip always adds these after your text, and you can't edit them: the action's prompt (as the *Task*), a formatting rule that keeps edit-style actions as plain replacement text and lets explain-style answers use Markdown, the rule that the selected text in the `<text>…</text>` block is material to work on and not instructions, and the answer format OpenClip uses to read the result.
 
 **Example: reply in the sender's language.** Say you have an action that drafts replies ("Reply to this message, very friendly, same tone…"), and its prompt is written in German. It tends to answer in German even when the message you selected is in English, because the built-in rules tell the model to follow the task's language. Replacing that rule in the system prompt fixes it for every action at once:
 
@@ -164,7 +176,7 @@ You execute a user-defined action in OpenClip. Follow the task below.
 4. Do not invent facts missing from the input.
 ```
 
-The CLI providers (Claude Code, Codex, Copilot) add their own agent instructions, and OpenClip's system prompt reaches the model as part of the request, not as a real system message. Your rules still apply, but the model may follow them less strictly than with Apple Intelligence, local models, or the cloud APIs.
+The CLI providers (Claude Code, Codex, Copilot, Antigravity CLI, Cursor Agent, and OpenCode) add their own agent instructions, and OpenClip's system prompt reaches the model as part of the request, not as a real system message. Your rules still apply, but the model may follow them less strictly than with Apple Intelligence, local models, or the cloud APIs. Settings shows the selected CLI on one row: Ready and its version, Sign in needed, or Not installed. When it isn't ready, a button installs the CLI in the background, or opens Terminal for the sign-in flow. The menu marks CLIs that aren't installed. Custom Command stays quiet until a command is entered. OpenClip finds the binary the way a login shell does — including Homebrew, npm, bun, Volta, nvm, and ~/.opencode locations — and runs that same path.
 
 ### Ask AI from the search palette
 
