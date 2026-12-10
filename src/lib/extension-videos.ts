@@ -18,6 +18,7 @@ export const EXTENSION_PREVIEW_VIDEOS: Record<string, string> = {
   'com.openclip.qrcode': mediaURL('extensions/com.openclip.qrcode.mp4'),
   'com.openclip.antinote': mediaURL('extensions/com.openclip.antinote.mp4'),
   'com.openclip.leafy': mediaURL('extensions/com.openclip.leafy.mp4'),
+  'com.openclip.highlight': mediaURL('extensions/com.openclip.highlight.mp4'),
 
   // Add more extension videos here gradually:
   // 'com.openclip.wordcount': 'https://assets.getopenclip.app/word-count.mp4',
