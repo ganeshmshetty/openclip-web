@@ -13,6 +13,9 @@ my-extension.openclipext/
 ├── manifest.json
 ├── main.js # Action script file (JavaScript, AppleScript, or Executable)
 ├── icon.png
+├── locales/ # Optional external translations
+│   ├── en.json
+│   └── zh-Hans.json
 └── README.md
 ```
 
@@ -58,6 +61,34 @@ OpenClip decodes extension metadata via [`ExtensionMetadata`](../../Sources/Core
 }
 ```
 
+## Localized strings
+
+Manifest fields that render to the user accept either a plain string or an inline localized
+dictionary. For packages with several languages, prefer one flat JSON table per language in
+`locales/` and reference its keys from the manifest with `%key%`:
+
+```text
+locales/en.json       { "name": "Word Counter", "action.count.title": "Count Words" }
+locales/zh-Hans.json  { "name": "字数统计",    "action.count.title": "统计字数" }
+```
+
+```json
+{
+  "identifier": "com.example.counter",
+  "name": "%name%",
+  "actions": [
+    { "id": "count", "title": "%action.count.title%", "type": "javascript", "script": "main.js" }
+  ]
+}
+```
+
+JavaScript reads the same tables with `openclip.t("action.count.title")`; `{name}` placeholders
+are filled from the optional second argument. Resolution follows the active app UI language
+(`Bundle.main.preferredLocalizations`, then `Locale.preferredLanguages`), with script, exact,
+normalized, primary-language, English, and `default` fallbacks. External locale files, `%key%`
+tokens, `openclip.t`, and `options[].choices` require `minOpenClipVersion: "1.13.0"`.
+Inline dictionaries remain supported and require `minOpenClipVersion: "1.1.0"`.
+
 ## Manifest fields reference
 
 ### Top-level metadata (`ExtensionMetadata`)
@@ -65,8 +96,8 @@ OpenClip decodes extension metadata via [`ExtensionMetadata`](../../Sources/Core
 | Field | Type | Legacy Alias | Description |
 | :--- | :--- | :--- | :--- |
 | `identifier` | String | `id`, `Identifier` | Unique package identifier (e.g. `com.user.ext`). |
-| `name` | String / Object | `Name` | Display name of the extension package. Plain string or localized dictionary (e.g. `{"en": "Word Tools", "zh-Hans": "字词工具"}`). |
-| `description` | String / Object | `Description` | Optional package summary. Plain string or localized dictionary. |
+| `name` | String / Object | `Name` | Display name of the extension package. Plain string, `%key%` token, or localized dictionary (e.g. `{"en": "Word Tools", "zh-Hans": "字词工具"}`). |
+| `description` | String / Object | `Description` | Optional package summary. Plain string, `%key%` token, or localized dictionary. |
 | `actions` | Array / Object | `action`, `Actions` | List of action definitions (or single action object). |
 | `options` | Array | `Options` | Optional array of user-configurable settings. |
 | `keywords` | Array / String | - | Optional search keywords for the package actions in the action-search palette. |
@@ -74,6 +105,7 @@ OpenClip decodes extension metadata via [`ExtensionMetadata`](../../Sources/Core
 | `capabilities` | Array | - | Declared runtime capabilities. The known set is empty on day one, so any non-empty value rejects the manifest. Reserved. |
 | `output` | String | - | Optional default output contract kind (`"text"`, `"color"`, `"file"`, `"none"`, `"dynamic"`) inherited by actions in the package. |
 | `result` | String | - | Optional default delivery recommendation (`"preview"`, `"paste"`, `"copy"`, `"paste-or-copy"`, `"open"`, `"save"`) inherited by actions. |
+| `presentation` | String | - | Optional default card format for text results: `"plain"`, `"markdown"`, `"code"`, or `"diff"`. Inherited by actions; defaults to `"plain"`. |
 
 Manifests are validated on load (`ManifestValidator`): unknown action kinds, missing required
 fields (`keyPress`/`shortcutName`/`subActions`/executable payload), and any declared capability
@@ -85,7 +117,7 @@ reject the package, which is then logged (category `extensions`) rather than sil
 | Field | Type | Description |
 | :--- | :--- | :--- |
 | `id` | String | Unique action identifier. If omitted, generated as `<manifest.id>.action.<index>`. |
-| `title` | String / Object | Display title presented in UI surfaces. Plain string or localized dictionary (e.g. `{"en": "Count", "zh-Hans": "统计"}`). |
+| `title` | String / Object | Display title presented in UI surfaces. Plain string, `%key%` token, or localized dictionary (e.g. `{"en": "Count", "zh-Hans": "统计"}`). |
 | `icon` | String | Icon definition. Accepts `symbol:sf_symbol_name`, local filename (`icon.png`), or URL. |
 | `type` | String | Runtime kind (case-insensitive): `"url"` (default when absent), `"javascript"` (`"js"`), `"applescript"`, `"shell"` (`"shellinline"`), `"script"` (`"scriptfile"`), `"textSnippet"` (`"snippet"`/`"text"`), `"webSearch"` (`"web"`/`"search"`), `"keyPress"` (`"keys"`), `"service"` (`"servicemenu"`), `"shortcut"` (`"keyboardshortcut"`), `"group"` (`"subactions"`). **Unknown values reject the manifest** at load. |
 | `script` | String | Path to script file relative to extension directory (defaults to `main.js`). |
@@ -95,39 +127,68 @@ reject the package, which is then logged (category `extensions`) rather than sil
 | `regex` | String | Optional regular expression pattern to gate action visibility. |
 | `keywords` | Array / String | Optional search keywords for the action palette (e.g. `["stats", "length", "字数"]`). |
 | `loading` | Boolean | Optional. Closes popup immediately and shows a spinner toast until the action returns. |
-| `loadingMessage` | String / Object | Optional text for loading spinner toast. Plain string or localized dictionary. |
+| `loadingMessage` | String / Object | Optional text for loading spinner toast. Plain string, `%key%` token, or localized dictionary. |
 | `keyPress` | String | Key-press spec like `"command+shift+o"` (for `type: "keyPress"`). |
 | `shortcutName` | String | Name of a macOS Shortcut to run (for `type: "shortcut"`). |
 | `serviceName` | String | Reserved for the macOS Services menu (for `type: "service"`). |
 | `subActions` | Array | Sub-action objects for `type: "group"`; rendered as a sub-menu with IDs `<groupID>.<subID>`. |
 | `output` | String | Optional declared output kind: `"text"`, `"color"`, `"file"`, `"none"`, `"dynamic"`. Inherits package-level `output` if omitted, or falls back to inference sniffing for legacy extensions. |
 | `result` | String | Optional recommended delivery: `"preview"` (result card), `"paste"`, `"copy"`, `"paste-or-copy"`, `"open"`, `"save"`. Defaults to package-level default or kind defaults (`paste-or-copy` for text, `preview` for file). |
+| `presentation` | String | Optional card format for text results: `"plain"`, `"markdown"`, `"code"`, or `"diff"`. Overrides the package default; defaults to `"plain"`. Set it on each sub-action of a group, not on the structural group row. |
 | `secondary` | Object | Optional. Secondary-click (right-click/⇧-click) outcome: `{ "type": "copy" | "paste" | "openURL" | "toast" | "success" | "none", "value"?, "message"? }`. **Non-JS kinds only**, rejected on `javascript` (JS authors branch on `openclip.input.isSecondaryClick` in-script instead). |
 | `toast` | Object | Optional. Primary-click companion toast `{ "message": string | object, "style"?: "success" | "error" | "info" }` (default style `success`). Valid on all kinds. Message can be localized dictionary. |
 | `secondaryToast` | Object | Optional. Secondary-click companion toast (same shape as `toast`). Valid on all kinds. Dash alias: `secondary-toast`. |
 | `requirements.content` | Array | Non-empty list of `url`, `email`, `date`, `path`, `phone`, `address`; any detected type passes and supplies `openclip.input.detected`. A narrowing requirement makes the action contextual by default; `contextual` overrides. Requires 1.9.0. |
 | `requirements.input` | String | Input contract: `optional`, `text` (default), `liveSelection`, or `editableSelection`. Legacy `requiresSelection`/`requires-selection` maps `true` to `text` and `false` to `optional`; do not combine legacy and new keys. `liveSelection` and `editableSelection` are narrowing requirements for contextual promotion; `text` and `optional` are not. |
-| `requirements.requiresPasteTarget` | Boolean | Optional destination gate. `true` requires a confirmed Paste-capable target and is a narrowing requirement for contextual promotion; `false` or omission means no paste target is required, not that paste is forbidden. Dash alias: `requires-paste-target`. |
+| `requirements.requiresPasteTarget` | Boolean | Optional destination gate. `true` requires a confirmed Paste-capable target. It gates availability only and is **not** a narrowing requirement for contextual promotion; `false` or omission means no paste target is required, not that paste is forbidden. Dash alias: `requires-paste-target`. |
 | `requirements.predicate` | String | Optional package-relative `.js` file (64 KiB max) exporting one pure `(input) => boolean` function. ANDed after every other gate; fail-open on error/timeout; may `require` package-local helpers. Requires a `minOpenClipVersion` for the release that ships predicate support. |
 | `contextual` | Boolean | Optional contextual-promotion override. `true` promotes even without requirements; `false` prevents promotion even with requirements; absent uses the uniform narrowing-requirement rule. User settings override this value. |
 
 `text` accepts nonblank selection, clipboard, or OCR text. `liveSelection` requires text from the
-current live selection. `editableSelection` additionally requires confirmed editability of that
-selection; unknown editability fails closed. Paste destination support is independent from input
-source, so clipboard-derived transformations can still be pasted into a confirmed destination.
+current live selection. `editableSelection` additionally requires confirmed editability of the
+focused target; unknown editability fails closed. Paste destination support is independent from
+input source, so clipboard-derived transformations can still be pasted into a confirmed
+destination. `requiresPasteTarget` tests the app's Paste command, which is not the same evidence as
+text insertion: a result that pastes text still needs a confirmed editable target, and falls back
+to copy otherwise. The exception is a selection that was actually read through keyboard copy in an
+app configured for that fallback, because Accessibility could not expose the text surface; there an
+enabled Paste command is the editing contract, so text can replace the selection. A configured
+`keyboard-copy` policy alone does not qualify, and browsers keep the strict check even when their
+read falls back to keyboard copy. Declared `editableSelection` gates do not get that exception.
 Older OpenClip releases ignore unknown manifest keys; do not publish catalog packages that rely on
 these gates until an enforcing release exists. The current source version 1.7.3 is not a confirmed
 compatibility floor, so `minOpenClipVersion` must wait for that release's version to be established.
 
+### Result presentation
+
+`presentation` only changes how the preview card renders a text result. Copy, Paste, and Drag always
+use the text itself. Declare it on the action or package, or return it with a typed text result:
+
+```js
+return { type: "text", value: markdown, presentation: "markdown" };
+```
+
+```json
+{ "type": "text", "value": "print(1)", "presentation": "code" }
+```
+
+`diff` compares the original selection with the result. When the texts are too large or not
+meaningfully similar, the card falls back to plain text and hides the diff toggle. Unknown values
+fall back to `plain`.
+
+Manifest-level `presentation` is ignored by older releases, which show plain text. A typed text
+result with `presentation` is only understood by releases that support the key; gate it with
+`minOpenClipVersion` once that release is known.
+
 ### Contextual promotion
 
 A parsed action is contextual by default when it declares a **narrowing** requirement: `apps`,
-`content`, `regex`/`regexNegated`, `predicate`, `requiresPasteTarget`, `input: "liveSelection"` or
+`content`, `regex`/`regexNegated`, `predicate`, `input: "liveSelection"` or
 `"editableSelection"`, a legacy top-level `regex`, or `menuRelevance`.
 
-`input: "optional"`, explicit `input: "text"`, and `requiredOptions` on their own do not narrow when
-the action appears, so they do not promote it. If a narrowing requirement is also present, the
-action is contextual.
+`input: "optional"`, explicit `input: "text"`, `requiredOptions`, and destination gates such as
+`requiresPasteTarget` on their own do not narrow *what* the action applies to, so they do not
+promote it. If a narrowing requirement is also present, the action is contextual.
 
 `contextual: true` forces promotion; `contextual: false` prevents it. The user's global contextual
 toggle and per-action disable still win. Within the contextual tier, the user's action order remains
@@ -188,10 +249,11 @@ Extensions can expose user preferences rendered in the Preferences window under 
 | Field | Type | Legacy Alias | Description |
 | :--- | :--- | :--- | :--- |
 | `identifier` | String | `id`, `Identifier` | Option key used when reading configuration. |
-| `label` | String / Object | `Label` | User-facing title in the Preferences panel. Plain string or localized dictionary. |
-| `type` | String | `Type` | Input control type: `"string"`, `"boolean"`, `"multiple"` (picker; see `options`), `"secret"` (SecretStore-backed). |
+| `label` | String / Object | `Label` | User-facing title in the Preferences panel. Plain string, `%key%` token (resolved from `locales/<bcp47>.json`), or localized dictionary. |
+| `type` | String | `Type` | Input control type: `"string"`, `"boolean"`, `"multiple"` (picker; see `choices` / `options`), `"secret"` (SecretStore-backed). |
 | `default` | String | `Default` | Default value if unspecified by the user. |
-| `options` | Array | `Options` | Candidate choices for `type: "multiple"`. |
+| `choices` | Array | - | Optional structured picker choices `[{ "value": "today", "label": "%option.when.today%" }]` with localizable display labels for `type: "multiple"`. |
+| `options` | Array | `Options` | Legacy plain-string candidate choices for `type: "multiple"` (also accepts `"values"`). |
 
 ### Option storage and retrieval
 - Non-secret option values are saved through [`SettingsStore`](../../Sources/Core/Settings/SettingsStore.swift) using typed setting key strings: `SettingKey<String>("action.<id>.option.<identifier>", defaultValue:)`.

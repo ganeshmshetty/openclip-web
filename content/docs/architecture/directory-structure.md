@@ -10,6 +10,7 @@ Sources/
 │   ├── Log.swift                             # Single logging surface: Log enum, LogChannel, LogSink protocol, LogLevel, LogMessage (see docs/logging.md)
 │   ├── Actions/
 │   │   ├── Action.swift                      # Action protocol
+│   │   ├── ActionCapabilities.swift          # Target capability facts and the single eligibility/degradation policy
 │   │   ├── ActionChrome.swift                # UI metadata policy enum
 │   │   ├── ActionContext.swift               # Action resolution context
 │   │   ├── ActionCoordinator.swift           # Action execution coordinator & composition root (wires managers to registry)
@@ -49,7 +50,6 @@ Sources/
 │   │   ├── MathEvaluator.swift               # Deterministic exception-free arithmetic parser (replaces NSExpression; used by CalculateAction)
 │   │   ├── MenuDecoratedAction.swift         # Sub-menu relevance decorator
 │   │   ├── ModifierFlags.swift               # Keyboard modifier flags
-│   │   ├── PasteRequiringAction.swift        # Protocol for actions requiring paste capability (Paste, Cut)
 │   │   ├── RelevanceProviding.swift          # Sub-menu relevance protocol
 │   │   ├── RichPasteboardPayload.swift       # Multi-format pasteboard payload (text, HTML, RTF)
 │   │   ├── StatusFeedback.swift              # Toast notification model
@@ -92,7 +92,7 @@ Sources/
 │   │   ├── SelectionGatePolicy.swift         # Pre-retrieval role & cursor gate policy
 │   │   └── SelectionRetrievalMode.swift      # Selection retrieval strategy selector
 │   ├── Selection/                            # Text selection & monitoring models
-│   │   ├── AppFilter.swift                   # App bundle filtering helpers
+│   │   ├── AppFilter.swift                   # Never-target identities (self, system chrome, input methods, conflicting clipboard managers)
 │   │   ├── AppIdentifying.swift              # Application identity protocol
 │   │   ├── BrowserDetector.swift             # Browser bundle ID classifier
 │   │   ├── Constants.swift                   # Domain/runtime constants (timeouts, key codes, env vars, manifest keys), no UI sizing
@@ -121,8 +121,9 @@ Sources/
     │   ├── AIConversation.swift              # A card session (selection + instructions + results) rendered as labelled context for follow-ups
     │   └── Providers/                        # Apple Intelligence, Local LLMs, CLI Subscriptions, Cloud API
     │       ├── AppleIntelligenceProvider.swift # On-device Apple Intelligence runner
-    │       ├── CLIProvider.swift             # Subprocess CLI runner (Claude Code, Codex CLI, GitHub Copilot)
-    │       ├── CloudAPIProvider.swift        # OpenAI-compatible / Anthropic / Gemini / DeepSeek / Groq cloud chat
+    │       ├── CLIToolCatalog.swift           # One entry per CLI: binaries, args, version, auth, models
+    │       ├── CLIProvider.swift             # Subprocess runner; resolves binaries with the login-shell PATH (Claude, Codex, Copilot, Antigravity, Cursor, OpenCode)
+    │       ├── CloudAPIProvider.swift        # OpenAI-compatible presets (DeepSeek, Groq, OpenRouter, OpenCode, OpenCode Go, Mistral, xAI, Cerebras, Together, Fireworks), Anthropic, and Gemini
     │       ├── CloudAPIProviderDTOs.swift    # Codable chat request/response payloads for cloud APIs
     │       └── LocalLLMProvider.swift        # Universal local LLM runner (LM Studio, Ollama, Jan, llama.cpp, oMLX)
     ├── Notifications/
@@ -156,6 +157,7 @@ Sources/
     │   │   ├── RemoteExtensionInstaller.swift # Zip download and extraction installer
     │   │   ├── SecretActionOptionStore.swift # Composite option store; .secret options → SecretStore (~/.openclip/secrets.json)
     │   │   ├── VisibilityPredicateRuntime.swift # Persistent JS predicate environments; read-only input, package-confined require, 5 ms budget
+    │   ├── EditabilityProbe.swift            # Focused-element editability read for sessions with no selected range
     │   ├── HotkeyManager.swift               # Global shortcut manager (⌥⌘C toggles popup actions → search → dismiss when visible)
     │   ├── InstalledAppsScanner.swift        # Running and installed app scanner
     │   ├── LaunchAtLoginManager.swift        # Login item manager (SMAppService; persisted state via SettingKey.startAtLogin)
@@ -185,7 +187,8 @@ Sources/
     │   │   └── OpenSelectionBridge.swift     # Re-exports OpenSelection, maps Core domain types, logging bridge
     │   └── UnifiedIconProvider.swift         # Unified icon loader and cache
     ├── Resources/
-    │   └── Localizable.xcstrings             # App string catalog (en source + zh-Hans). Regenerate with scripts/generate_localizable.py
+    │   ├── InfoPlist.xcstrings               # Localized Info.plist strings (Automation permission prompt, copyright)
+    │   └── Localizable.xcstrings             # Single source of truth app string catalog (en + zh-Hans, zh-Hant, fr, ja); checked by scripts/check_localization.py
     ├── Settings/
     │   └── SettingKey+MenuBar.swift          # Menu bar visibility setting key definition
     └── UI/                                   # User Interface (SwiftUI & AppKit Panels)
@@ -215,7 +218,7 @@ Sources/
         │   ├── PopupPageLayout.swift         # Pagination metrics & chunking
         │   ├── PopupPanel.swift              # NSPanel subclass (scoped allowsKey + bottom-edge pin on content-driven resize)
         │   ├── PopupPositioner.swift         # Frame math & screen clamping (pure static, no singletons)
-        │   ├── PopupPreview.swift            # Static popup bar preview (fixed canonical actions; Preferences Appearance tab)
+        │   ├── PopupPreview.swift            # Static popup bar preview (fixed canonical actions; Preferences Customize tab)
         │   ├── PopupSearchView.swift         # Action-search palette: field + ranked results as one surface with the bar
         │   ├── PaletteAIPrompt.swift         # Palette AI rows: "Ask AI" / "Save as AI tool", the ⏎/⇧⏎ hint, instruction + tool-title rules
         │   ├── PopupThemeModel.swift         # Theme resolution: category (classic/glass) + shared appearance → tokens/colorScheme
@@ -237,11 +240,11 @@ Sources/
             ├── ActionEditorPage.swift        # One action's settings page (enabled, appearance, keyboard, options/logic, delete/duplicate)
             ├── ActionEnablement.swift        # Shared enable-switch rule for actions and packages
             ├── ActionsOutlineView.swift      # Native NSOutlineView for the Customize page (reorder, groups, drag/drop)
-            ├── AddApplicationPage.swift      # App Rules ▸ Add Application page (running/installed apps, custom bundle id)
+            ├── AddApplicationPage.swift      # Rules ▸ Add Application page (running/installed apps, custom bundle id)
             ├── AIActionsSection.swift        # AI prompt library section (reorderable, rows drill into a prompt)
             ├── AIConfigureForm.swift         # Shared AI engine/provider form (embedded in AIPage and onboarding)
             ├── AIPage.swift                  # AI page (toggle + engine + prompts) and the prompt edit/new pages
-            ├── AppearanceTabView.swift       # Appearance page: popup preview + theme selector
+            ├── AppearanceTabView.swift       # Customize page: popup preview + theme selector
             ├── AppRulesTab.swift             # Application rules page
             ├── CustomActionsPage.swift       # The user's custom actions: list, switches, add
             ├── CustomizePage.swift           # Customize page: popup bar order + custom groups (outline + plain rows)

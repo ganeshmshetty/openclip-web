@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-09T16:17:19.434Z",
+  "generatedAt": "2026-12-09T18:34:00.264Z",
   "categories": [
     {
       "id": "user-guide",
@@ -66,8 +66,8 @@
               "level": 2
             },
             {
-              "id": "customize-the-popup-bars-layout",
-              "title": "Customize: the popup bar's layout",
+              "id": "actions-the-popup-bars-layout",
+              "title": "Actions: the popup bar's layout",
               "level": 2
             },
             {
@@ -118,6 +118,11 @@
             {
               "id": "popup-theme",
               "title": "Popup theme",
+              "level": 3
+            },
+            {
+              "id": "suggestions",
+              "title": "Suggestions",
               "level": 3
             },
             {
@@ -183,6 +188,11 @@
               "level": 3
             },
             {
+              "id": "blocked-by-default",
+              "title": "Blocked by default",
+              "level": 2
+            },
+            {
               "id": "matching-apps",
               "title": "Matching apps",
               "level": 2
@@ -201,6 +211,11 @@
               "id": "group-aliases",
               "title": "Group aliases",
               "level": 3
+            },
+            {
+              "id": "blocked-websites",
+              "title": "Blocked websites",
+              "level": 2
             },
             {
               "id": "how-a-rule-is-applied",
@@ -560,6 +575,11 @@
               "level": 3
             },
             {
+              "id": "localized-strings",
+              "title": "Localized strings",
+              "level": 2
+            },
+            {
               "id": "manifest-fields-reference",
               "title": "Manifest fields reference",
               "level": 2
@@ -572,6 +592,11 @@
             {
               "id": "action-object-extensionactionmetadata",
               "title": "Action object (ExtensionActionMetadata)",
+              "level": 3
+            },
+            {
+              "id": "result-presentation",
+              "title": "Result presentation",
               "level": 3
             },
             {
@@ -1530,6 +1555,16 @@
               "id": "url-opening",
               "title": "URL opening",
               "level": 2
+            },
+            {
+              "id": "default-app-blocks",
+              "title": "Default app blocks",
+              "level": 2
+            },
+            {
+              "id": "double-tap-modifier-trigger-website-rule-modes",
+              "title": "Double-tap modifier trigger & website rule modes",
+              "level": 2
             }
           ]
         }
@@ -1595,8 +1630,8 @@
           "level": 2
         },
         {
-          "id": "customize-the-popup-bars-layout",
-          "title": "Customize: the popup bar's layout",
+          "id": "actions-the-popup-bars-layout",
+          "title": "Actions: the popup bar's layout",
           "level": 2
         },
         {
@@ -1647,6 +1682,11 @@
         {
           "id": "popup-theme",
           "title": "Popup theme",
+          "level": 3
+        },
+        {
+          "id": "suggestions",
+          "title": "Suggestions",
           "level": 3
         },
         {
@@ -1712,6 +1752,11 @@
           "level": 3
         },
         {
+          "id": "blocked-by-default",
+          "title": "Blocked by default",
+          "level": 2
+        },
+        {
           "id": "matching-apps",
           "title": "Matching apps",
           "level": 2
@@ -1730,6 +1775,11 @@
           "id": "group-aliases",
           "title": "Group aliases",
           "level": 3
+        },
+        {
+          "id": "blocked-websites",
+          "title": "Blocked websites",
+          "level": 2
         },
         {
           "id": "how-a-rule-is-applied",
@@ -2080,6 +2130,11 @@
           "level": 3
         },
         {
+          "id": "localized-strings",
+          "title": "Localized strings",
+          "level": 2
+        },
+        {
           "id": "manifest-fields-reference",
           "title": "Manifest fields reference",
           "level": 2
@@ -2092,6 +2147,11 @@
         {
           "id": "action-object-extensionactionmetadata",
           "title": "Action object (ExtensionActionMetadata)",
+          "level": 3
+        },
+        {
+          "id": "result-presentation",
+          "title": "Result presentation",
           "level": 3
         },
         {
@@ -3031,6 +3091,16 @@
         {
           "id": "url-opening",
           "title": "URL opening",
+          "level": 2
+        },
+        {
+          "id": "default-app-blocks",
+          "title": "Default app blocks",
+          "level": 2
+        },
+        {
+          "id": "double-tap-modifier-trigger-website-rule-modes",
+          "title": "Double-tap modifier trigger & website rule modes",
           "level": 2
         }
       ]
