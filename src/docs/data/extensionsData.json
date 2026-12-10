@@ -1,5 +1,5 @@
 {
-  "count": 150,
+  "count": 151,
   "icons": [
     "com.echohn.openclip.due",
     "com.echohn.openclip.omnifocus",
@@ -55,6 +55,7 @@
     "com.openclip.headerone",
     "com.openclip.headerthree",
     "com.openclip.headertwo",
+    "com.openclip.highlight",
     "com.openclip.htmlencode",
     "com.openclip.hyphenate",
     "com.openclip.inlinecode",
@@ -1411,6 +1412,60 @@
       "options": [],
       "keywords": [],
       "subActions": []
+    },
+    "com.openclip.highlight": {
+      "id": "com.openclip.highlight",
+      "pkgName": "Highlight.openclipext",
+      "name": "Highlight",
+      "description": "Highlight the selected text with the frontmost app's own shortcut.",
+      "author": "thanhqtran",
+      "version": "1.0.0",
+      "minOpenClipVersion": "1.1.0",
+      "actionType": "Action Group",
+      "sourceURL": "https://github.com/ganeshmshetty/openclip-extensions/tree/main/raw/Highlight.openclipext",
+      "hasAuthoredReadme": true,
+      "readmeMarkdown": "# Highlight\n\nHighlight the selected text using the frontmost app's own highlight command. Only the action matching the current app is shown, so there is nothing to configure.\n\n| Shortcut | Apps |\n| :--- | :--- |\n| ⌃⌘H | Preview, PDF Expert, Skim, Evernote, Obsidian, GoodLinks |\n| ⇧⌘H | Pages, Scrivener, Logseq |\n| ⇧⌘L | Alternote, DEVONthink |\n| ⇧⌘U | iA Writer, iA Presenter |\n| ⌥⇧⌘1 | PDFpen |\n| ⇧⌘E | Apple Notes |\n\nSelect text first, then run **Highlight**. The extension sends the app's native shortcut, so nothing is copied to the clipboard and no text is replaced.\n\nMicrosoft Word is not supported — its highlight feature has no keyboard shortcut.",
+      "options": [],
+      "keywords": [
+        "highlight",
+        "annotate",
+        "pdf",
+        "skim",
+        "preview",
+        "notes"
+      ],
+      "subActions": [
+        {
+          "title": "Highlight",
+          "type": "keypress",
+          "icon": "icon.svg"
+        },
+        {
+          "title": "Highlight",
+          "type": "keypress",
+          "icon": "icon.svg"
+        },
+        {
+          "title": "Highlight",
+          "type": "keypress",
+          "icon": "icon.svg"
+        },
+        {
+          "title": "Highlight",
+          "type": "keypress",
+          "icon": "icon.svg"
+        },
+        {
+          "title": "Highlight",
+          "type": "keypress",
+          "icon": "icon.svg"
+        },
+        {
+          "title": "Highlight",
+          "type": "keypress",
+          "icon": "icon.svg"
+        }
+      ]
     },
     "com.openclip.htmlencode": {
       "id": "com.openclip.htmlencode",
