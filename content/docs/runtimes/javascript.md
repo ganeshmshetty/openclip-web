@@ -44,9 +44,11 @@ interface OpenClipBridge {
   };
   options: Record<string, string>; // Resolved option values (values only, read-only)
   option(id: string): string | undefined; // Functional form of options[id]
-  locale: string;          // User's active locale identifier (e.g. "zh_CN", "en_US")
-  language: string;        // Active language/script tag (e.g. "zh-Hans", "en")
-  i18n(dict: Record<string, string>): string; // Resolves dictionary against active language with fallbacks
+  locale: string;          // Active app UI locale identifier (e.g. "zh-Hans", "en", "fr-FR")
+  language: string;        // Active UI language/script tag (e.g. "zh-Hans", "en")
+  textLanguage: string;    // Language of the selected text (e.g. "en", "sv", "zh-Hans"), or "" when unknown
+  t(key: string, vars?: Record<string, string>): string; // Looks up key in the package's locales/<bcp47>.json and interpolates {var}
+  i18n(dict: Record<string, string>): string; // Resolves dictionary against active UI language with fallbacks
   pasteboard: {
     text: string;          // Plain text content (getter/setter emits openclip.copy)
     html: string;          // HTML content (getter/setter emits openclip.copyContent({ html }))
@@ -64,7 +66,7 @@ interface OpenClipBridge {
   pasteContent(payload: { 'public.utf8-plain-text'?: string; 'public.html'?: string; 'public.rtf'?: string } | { text?: string; html?: string; rtf?: string }): void;
   copyContent(payload: { 'public.utf8-plain-text'?: string; 'public.html'?: string; 'public.rtf'?: string } | { text?: string; html?: string; rtf?: string }): void;
   cut(value: string): void;
-  openURL(urlString: string): void;      // Invalid URLs are ignored
+  openURL(urlString: string): void;      // Invalid and local-file/scripting URLs are ignored
   keyPress(key: string, modifiers: string[]): void; // e.g. openclip.keyPress("a", ["command"])
   runShortcut(name: string): void;       // Runs a macOS Shortcut (requires /usr/bin/shortcuts)
   notify(title: string, body: string): void;
@@ -85,6 +87,19 @@ interface OpenClipBridge {
 Modifier names accepted by `keyPress`: `command`/`cmd`, `shift`, `option`/`alt`,
 `control`/`ctrl`. The key is a macOS virtual-key name (QWERTY/ANSI layout is assumed), e.g.
 letters `a` through `z`, digits `0` through `9`, or named keys like `return`, `space`, `escape`.
+
+`openclip.language` and `openclip.locale` are the active app UI language, taken from
+`Bundle.main.preferredLocalizations` (so a per-app language override is honored) with
+`Locale.preferredLanguages` as the fallback list. `openclip.textLanguage` is the language of the
+selected text: a sentence is recognized by the system language identifier, and a word or two is
+reported only when one of the languages of the enabled keyboard input sources accepts it. It is an
+empty string when OpenClip cannot tell (including a word that is misspelled in every one of those
+languages). `openclip.i18n` and `openclip.t` keep using `language`, not `textLanguage`.
+
+`openclip.t("key", vars)` reads flat keys from `<package>/locales/<bcp47>.json` (for example
+`locales/en.json` and `locales/zh-Hans.json`). A missing key returns the key itself. The same
+`%key%` tokens can be used in manifest fields such as `name`, `description`, action `title`, and
+option `label`; see [`package-format.md`](../developer-guide/package-format.md).
 
 The former canvas bridge (`showContent(tree, { size })` / `h()`) has been **removed**; calling
 those names surfaces a JS error (`.toast(.error)`).
@@ -187,8 +202,9 @@ json(): Promise<any> }`. Network errors reject the promise. Requests use the inj
 HTTP/HTTPS URLs opened by `openclip.openURL(url)` use the recognized source browser,
 just like Search, falling back to the default browser when the source is not recognized.
 This applies with or without `requirements.content`. Other URL schemes use their system
-handlers. Call `openclip.openURL` repeatedly to queue multiple links in call order; scripts
-choose whether to deduplicate.
+handlers, except `file:`, `javascript:`, `data:`, `blob:` and `about:`, which are ignored.
+Call `openclip.openURL` repeatedly to queue multiple links in call order; scripts choose
+whether to deduplicate.
 
 ### Execution model and watchdog
 

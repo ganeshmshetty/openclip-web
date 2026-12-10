@@ -20,9 +20,9 @@ areas; stale debt notes are worse than none.
 
 ## Extension automatic updates
 
-- About → Extension Updates contains a persisted toggle, enabled by default. The app checks
-  at launch and every six hours while running, and applies updates only to store-sourced
-  packages through the existing installer/trust flow. Revoked packages stay revoked.
+- About → Extension Updates contains a persisted toggle, disabled by default. When enabled,
+  the app checks at launch and every six hours while running, and applies updates only to
+  store-sourced packages through the existing installer/trust flow. Revoked packages stay revoked.
 - Turning the toggle off prevents subsequent automatic installs; an install already in progress
   finishes. Manual update controls remain available. Local and sideloaded packages are excluded.
 
@@ -45,31 +45,37 @@ areas; stale debt notes are worse than none.
   behavior and interfaces, returns raw corrected code, and permits a brief missing-context response
   when a reliable fix cannot be determined.
 - **Custom system prompt.** `SettingKey.aiCustomSystemPrompt` (Settings → AI → System Prompt)
-  replaces only `AIRequestSupport.defaultGuidelines` (role and behavior rules 1 to 4). The task, the
-  `<text>` input rule and the tagged/structured output contract are always appended and renumbered,
-  so parsing never depends on user text. Blank or unchanged-default text is stored as `""`, and the
-  built-in prompt is then byte-identical to the pre-setting one (pinned by
-  `AICustomSystemPromptTests`). `AIServiceManager.currentProvider` passes the value into every
-  provider's `customGuidelines`. CLI providers send it as part of the prompt argument, beneath the
-  tool's own agent instructions.
+  replaces only `AIRequestSupport.defaultGuidelines` (role and behavior rules 1 to 4). The fixed
+  formatting rules (plain replacement text vs. card-friendly Markdown), the task, the `<text>` input
+  rule and the tagged/structured output contract are always appended and renumbered, so parsing and
+  paste behavior never depend on user text. Blank or unchanged-default text is stored as `""`, so the
+  built-in prompt always applies (pinned by `AICustomSystemPromptTests`). `AIServiceManager.currentProvider`
+  passes the value into every provider's `customGuidelines`. CLI providers send it as part of the
+  prompt argument, beneath the tool's own agent instructions.
 
 ## Manual update window activation
 
 - Production builds use Sparkle's standard UI and daily scheduler, with no forced launch check.
-  Development/unknown bundle IDs never create an updater. The standard user-driver delegate adds
-  a menu bar dot and one quiet optional notification per version, persisted only after delivery.
-  Attention clears the dot/notification; session completion clears unstaged availability and
-  releases activation. Staged-on-quit updates retain the existing menu/settings entry.
-  Silent staging on quit also creates a reminder without announcing the same version twice.
+  Development/unknown bundle IDs never create an updater. `AppUpdateManager` configures
+  `automaticallyChecksForUpdates` and `automaticallyDownloadsUpdates` before starting the updater
+  and implements Sparkle's gentle-reminder delegate (`standardUserDriverShouldHandleShowingScheduledUpdate`
+  returning `false`) so scheduled checks never open Sparkle's window uninvited. Instead, scheduled
+  discovery and silent staging on quit post one quiet notification per version (when automatic
+  checks are enabled) and update the menu item to “Update Available…” or “Update Ready on Quit…”
+  without a menu bar icon dot or version number. Attention clears the notification; session
+  completion clears unstaged availability and releases activation. Staged-on-quit updates retain
+  the existing menu/settings entry without announcing the same version twice.
   Each notification task owns a unique request ID; a late canceled delivery only removes its own
   request and cannot overwrite the newer announcement history. AppKit menu validation enforces
   the development-build restriction even when automatic item enabling runs.
-  Settings shows “View Update…” for available updates. Notifications remain supplementary;
-  Sparkle retains its normal presentation, skip, download, verification and relaunch behavior.
+  Settings exposes “Automatically Check for Updates” and “Automatically Download Updates”, and
+  shows “View Update…” for available updates; opening the update from the notification, menu, or
+  Settings presents Sparkle's normal UI, skip, download, verification and relaunch behavior.
   The app does not retain/use the immediate-install callback while returning `false` from
   `willInstallUpdateOnQuit`; that callback requires taking ownership of installation.
-  Tests cover reminder state, notification history, development gating and overlapping activation
-  leases. A signed two-version installation/relaunch smoke test remains a release validation step.
+  Tests cover gentle-reminder suppression, legacy `notifyOnUpdate` migration, reminder state,
+  notification history, development gating and overlapping activation leases. A signed two-version
+  installation/relaunch smoke test remains a release validation step.
 - Manual and scheduled Sparkle windows share `AppActivationPolicy` with Settings. A single activation lease spans
   the update flow and is released by `didFinishUpdateCycleFor`, including cancellation, errors, and
   no-update outcomes. Repeated checks during a session do not acquire extra leases. The last lease
@@ -119,7 +125,10 @@ areas; stale debt notes are worse than none.
   gesture delivers from `handleMouseDown` and is exempt, so off + hold = hold-only mode. The ⌥⌘C
   hotkey is an explicit request and is deliberately *not* gated on it.
   `HotkeyManager.triggerAllowed` gates on the
-  real kill switches instead: Pause (`pauseUntilTimestamp`), app exclusion, per-app `disabled`. Builtin store-backed actions
+  real kill switches instead: Pause (`pauseUntilTimestamp`), app exclusion, per-app `disabled`.
+  `SettingKey.doubleTapModifier` (`DoubleTapModifier`, `"none"` default) powers the Shortcuts →
+  **Popup Bar** double-tap trigger, which likewise stays independent of `isAppEnabled` while honoring
+  the same pause/exclusion/`disabled`/website-disabled kill switches. Builtin store-backed actions
   (`CalculateAction`, `CalendarAction`, `SearchAction`) accept an injected `SettingsStore` via
   `BuiltinRegistry.makeCoreBuiltins(settingsStore:)`.
 - Menu bar visibility is store-backed and reversible. `SettingKey.showMenuBarIcon` defaults to
@@ -245,8 +254,12 @@ areas; stale debt notes are worse than none.
 - The consent gate has landed. Capability *enforcement* remains future work. Nothing runs until
   a package is enabled (fail-closed trust states `seen`/`trusted`/`revoked` behind a single
   trust-model consent surface), and a tamper-watch auto-disables a trusted package whose content
-  hash changed at a later load. Still future: JIT permission prompts, gating `fetch`/`keyPress`/
-  `runShortcut`, seeding `ManifestCapabilityGate`, and a JS honesty-scan acting on mismatches.
+  hash changed at a later load. The digest composition is versioned
+  (`ExtensionPackageHashResolver.currentSchemeVersion` ↔ `extension.trustHashSchemes`, tracked per
+  package); any change to which files the digest covers must bump the constant and retire the old
+  verifier, so an unchanged package is re-recorded only after its stored baseline is reproduced.
+  Still future: JIT permission prompts, gating `fetch`/`keyPress`/`runShortcut`, seeding
+  `ManifestCapabilityGate`, and a JS honesty-scan acting on mismatches.
   Extensions still execute in-process with the app's user context; module containment bounds file
   reads but is not a privilege boundary.
 
@@ -304,6 +317,12 @@ areas; stale debt notes are worse than none.
   reordered. Typing still uses the existing alias/title/fuzzy/keyword ranking and usage tie-breaks;
   clearing the query restores contextual-first order. Scoped palettes keep their explicit child order.
 
+- Suggestions are managed from the Customize page's **Suggestions** card: the
+  toggle, suggestion position, and per-action opt-outs. The Actions page stays one flat list; membership is
+  capability-based (`isContextual`) and participation is `disabledContextualActionIDs`. The popup
+  promotes matching suggested actions when the feature is on. There is no section split or
+  cross-section reorder.
+
 - Classic popup shadows use a separate padded rendering buffer. `PopupCardChromeModifier`
   rasterizes only the solid rounded surface and its contact/ambient shadows, with
   `popupShadowInset` inside the buffer. The buttons and other live content remain outside that
@@ -314,7 +333,7 @@ areas; stale debt notes are worse than none.
   check idle stability and fading at the panel boundary but cannot reproduce WindowServer's
   delayed compositing by themselves.
 
-- **Action bar hover chrome** uses a rounded highlight in the system accent color softened 8% toward white, with no horizontal inset for interior text buttons and 2 scaled points for end text buttons; icon buttons retain 2 points for interiors and 3 for ends. All highlights are inset by 3 scaled points vertically, shared by the main and sub-action bars. Interior corners use a 7-point radius; outer edge corners use 10 points (both scaled). Foregrounds and full button hit areas stay unchanged; hovered buttons use a white foreground and the highlight snaps between them with no transition; search chrome is unchanged.
+- **Action bar hover chrome** uses a rounded highlight in the system accent color softened 8% toward white. Text buttons keep their full-width pill: at an exposed island edge the pill takes the 3-point edge inset on that side only, and the label is nudged by half that inset so the word stays centered in the pill rather than the pill being moved or narrowed. Icon buttons keep 2 scaled points for interiors and `outerInset` (3 points on the main bar, 2 inside the sub-bar's 1-point row padding) at an exposed island edge. All highlights are inset by 3 scaled points vertically, shared by the main and sub-action bars. Interior corners use a 7-point radius; outer edge corners use 10 points (both scaled). Foregrounds and full button hit areas stay unchanged; hovered buttons use a white foreground and the highlight snaps between them with no transition; search chrome is unchanged.
 
 - AI presets can leave AI Tools. `SettingKey.standaloneAIActionIDs` records presets dragged
   to the Actions list's root. Their canonical IDs participate in `action.order`, survive preset
@@ -374,10 +393,15 @@ areas; stale debt notes are worse than none.
   after the content swap so a regular action's card is usable without a click. `previousFrontmostApp`
   is captured once per session (on `show(for:)`/`enterKeyMode`, never re-captured mid-session) and
   re-activated on `exitKeyMode`/`hide`.
-- Search and content modes suspend popup dismissal. The distance auto-dismiss and the key/scroll
-  dismissals in `handleEvent` are skipped while `modeStore.mode == .search` or `.content`
-  (`PopupWindowController.swift:591,612,622`), so typing with the mouse elsewhere doesn't close the
-  palette, and the result card stays open until it is collapsed or the popup hides.
+- Search and content modes suspend distance and scroll-wheel auto-dismissal while
+  `modeStore.mode == .search` or `.content`, so typing or scrolling inside the card does not close it.
+  Dragging a result card sets `hasUserMovedCard` only to keep `keepPanelOnScreen` from snapping it back;
+  it no longer pins the card. Only `modeStore.mode == .content && modeStore.isCardPinned` sets
+  `cardIsModal` so the card survives outside clicks, window key-resignation, `.swipe` gestures, and
+  app switches (including source-app reactivation in `.search` and `.content`). Unpinning a visible
+  card restores key status (`restoreKeyFocus`) so subsequent focus changes dismiss it, Space changes
+  (`workspaceActiveSpaceDidChange`) still dismiss all popups including pinned cards, and fresh
+  `show(for:)` / `startTestSession` calls clear `isCardPinned` and `hasUserMovedCard`.
 - The floating bubble panel is gone, and content renders inline. The second `PopupPanel` (and its
   `showBubble`/`hideBubble`/`bubbleBlocksDismiss` machinery) was removed, action/AI result
   content renders inside the single panel via `.content` mode (`PopupModeStore`) as a native
@@ -477,8 +501,29 @@ areas; stale debt notes are worse than none.
   domain/runtime constants (timeouts, key codes, env vars, manifest keys).
 
 - The Search all actions button is optional. `SettingKey.showSearchAllActions` defaults to
-  true and is exposed under Customize → Behavior. Hiding it removes its width reservation
-  from popup pagination and updates the Appearance preview. The search hotkey stays available.
+  true and is exposed under General → App. Hiding it removes its width reservation
+  from popup pagination and updates the popup preview in Customize. The search hotkey stays available.
+
+- AI result bodies render Markdown once settled. `MarkdownPresence`
+  (`Core/Utils/MarkdownPresence.swift`) is a detection-only scan (no parsing): line-anchored
+  constructs plus paired inline markers, checked outside fenced code blocks, with shell-comment
+  (`# lowercase`) and glob (`* .swift`) guards; texts over 20 000 characters stay plain.
+  `ResultCardView.bodyText` routes AI answers (`canFollowUp`) through `ResultMarkdownBody`
+  (MarkdownUI, 13.5 pt body, toned-down heading scale) only when not streaming, refining, errored,
+  or showing the diff. Copy/paste/drag keep using `payload.text`, so the Markdown source is what
+  leaves the card. Card height uses the rendered body's measured layout height (PreferenceKey
+  report, reset on payload change) and falls back to the source-text estimate before the first
+  layout pass; width still measures the source text. `AIRequestSupport` carries a fixed formatting
+  rule: replacement tasks return plain text, explanatory tasks may return Markdown. Remote images
+  are disabled with custom `ImageProvider`/`InlineImageProvider` implementations, so model output
+  cannot trigger network fetches. Known gaps: no toggle back to source view (⌘D is the diff), and
+  MarkdownUI brings NetworkImage + swift-cmark into the dependency graph.
+
+- Extension text previews can declare a card format. `presentation` (`plain`, `markdown`, `code`,
+  `diff`) resolves action → package → plain in `DefaultActionFactory` and rides `ActionChrome` →
+  `DeliveryContext` → `ResultCardPayload`; a typed text result can override it via
+  `.presentedText`. Copy/paste/drag ignore the presentation. `diff` reuses
+  `TextDiff.isMeaningfulEdit` and falls back to plain text for large or unrelated results.
 
 ## AI providers
 
@@ -515,13 +560,18 @@ areas; stale debt notes are worse than none.
 
 ## Screen text capture
 
-The menu bar and the dedicated ⌥⌘O shortcut start a one-shot ScreenCaptureKit capture after a
-per-screen crosshair drag. Vision performs recognition locally; captured text opens the ordinary
-action bar beside the selector's mouse-release point using the standard popup gap and
-`SelectionSource.ocr`. If the pointer moves more than eight points while recognition runs, the
-popup follows its current location and drops the stale drag-direction hint; the original capture
-region remains in `selectionBounds`. The selector closes synchronously on a valid release so the
-screen returns to normal before capture and recognition begin. A one-second arrival grace avoids
+The menu bar and the dedicated ⌥⌘O shortcut start Apple's interactive region selection
+(`/usr/sbin/screencapture -i`) and run Vision OCR locally on the resulting image. The system tool
+owns the crosshair, the non-activating selection surface, the mouse grab, multi-display geometry,
+and full-screen Spaces; OpenClip never activates, so the source window keeps focus and Safari
+AutoPiP and full-screen Spaces are unaffected. The decoded pixels are copied into an owned bitmap
+before the temp file is deleted, so Vision always has pixel data even when `CGImageSource` would
+otherwise decode lazily from the file. On macOS 27.2 a 600×300 pt selection produced a 1202×602 px
+image, so the system path keeps the display's native scale. Captured text opens the ordinary action
+bar beside the pointer's position when the selection finished, using the standard popup gap and
+`SelectionSource.ocr`. Interactive mode does not report the selected rectangle on this OS, so
+`selectionBounds` and the drag-direction hint are nil; if the pointer moves more than eight points
+while recognition runs, the popup follows its current location. A one-second arrival grace avoids
 distance-dismissal from cursor movement during recognition. Switching to another app cancels the
 pending OCR delivery.
 OCR sessions permit Copy and other actions that accept text. Extension `requirements.input` now
@@ -533,32 +583,42 @@ to Copy and simulated paste is dropped, including direct and loading action path
 require a live or editable selection recheck the captured selection generation and target before
 their effects run. This check does not sandbox scripts or prevent arbitrary side effects authored
 inside them. Catalog manifests using the new fields must wait for the first app release that enforces
-them; the current source version (1.7.3) is not a confirmed compatibility floor. The OCR flow automatically copies nonempty recognized text by default, then opens the action
+them; the current source version (1.7.3) is not a confirmed compatibility floor. The OCR flow silently copies nonempty recognized text by default, then opens the action
 bar. The “Copy to Clipboard Automatically” checkbox beneath Capture Text in General → Shortcuts
-can disable this behavior. Successful capture shows a content-free “Text copied” toast
-when auto-copy is enabled, or “Text captured” when disabled, in a separate `ToastPanel` near
-the pointer position captured at recognition completion. Placement prefers above the cursor and
-chooses a clear nearby side when the popup, a group bar, or screen edges obstruct it. The position
-never follows mouse movement. It auto-dismisses after 1.2 seconds using the existing toast lifecycle;
-the action panel never grows, shrinks, or moves for feedback. Search stays an explicit action.
-OCR group sub-bars prefer opening below the actions; toast placement avoids either side without
-restarting its timer. Hover tooltips avoid the toast. Dismissal and new sessions clear it.
+can disable the copy. Successful capture has no toast: the action bar is the feedback. Failures
+use a content-free `ToastPanel` near the pointer; placement prefers above the cursor and chooses a
+clear nearby side when the popup, a group bar, or screen edges obstruct it. The position never
+follows mouse movement, and the toast auto-dismisses after 1.2 seconds. The action panel never
+grows, shrinks, or moves for feedback. OCR group sub-bars prefer opening below the actions;
+hover tooltips avoid the toast. Dismissal and new sessions clear it.
 Copy uses the shared clipboard coordinator and rechecks cancellation/session validity after
 acquiring its lease, so superseded recognition does not overwrite the clipboard. Screen Recording access is
 requested by the system on
-first capture. Errors are mapped by cause: only a declined permission points to System Settings,
-while a vanished display, a failed capture, and a Vision failure each get their own message. A hotkey
+first capture. Errors are mapped by cause: a declined permission points to System Settings, while an
+unreadable selection and a Vision failure get their own messages. A hotkey
 pressed in a paused or excluded app shows a "Paused" toast instead of doing nothing. Selection monitoring
 is suppressed and pending OCR is cancelled through the capture request token, so stale OCR results
 cannot replace a newer popup; cancelling also cancels the Vision request itself.
 
-The region overlay is a non-activating panel that never becomes key, and OpenClip does not activate
-for it. Activating would blur the source window (the Safari AutoPiP extension enters Picture in
-Picture on window blur) and could switch away from a full-screen Space. Escape comes from the global
-cancel shortcut. Because an inactive app's cursor changes are ignored, `BackgroundCursor` sets the
-private `SetsCursorInBackground` connection property during capture; if that symbol disappears the
-overlay falls back to the arrow cursor. A "Recognizing text…" spinner shows near the release point
-until the popup or a failure toast replaces it.
+Capture Text deliberately does not own the selection overlay. macOS only honors `NSCursor` changes
+and cursor rects for the active app, so a custom crosshair over a non-activating panel would need
+either activation (which blurs the source window and can enter Safari PiP or switch Spaces), the
+private `SetsCursorInBackground` connection property plus an Accessibility event tap (what
+RetinaShot and Snapzy do), or ownership of the selection surface itself. Delegating to
+`/usr/sbin/screencapture -i` is the root-level fix: the system process already has a
+non-activating, full-screen-capable selection surface, a WindowServer event grab, and a registered
+crosshair, so OpenClip never touches the cursor. The trade-off is Apple's selection UI rather than a
+branded overlay, and no selected rectangle for `selectionBounds` in interactive mode. A
+"Recognizing text…" spinner shows near the release point until the popup or a failure toast replaces
+it. Escape is handled by the system tool; the global cancel shortcut terminates the child process as
+well.
+
+Vision recognition is the only slow stage and is prewarmed. `VisionTextRecognizer` runs a real
+recognition on a small rendered text image at launch and when a capture starts. The first accurate
+Vision request after macOS evicts its text model can take tens of seconds, while warm requests take
+about 100 ms; a blank warm-up image does not load the text model. The recognition time is logged on
+the `selection` channel. The system selection process adds its own startup cost before the
+crosshair appears; there is no supported way to prewarm `/usr/sbin/screencapture`.
 
 Recognized lines keep Vision's own order, which is already reading order including column by column;
 `RecognizedTextLayout` only joins a fragment that continues the previous line with a space. Sorting
@@ -584,13 +644,20 @@ lines by height interleaved multi-column text.
   (`performCardEffect`) that carry no delivery context and are never re-decided. The live probe
   (`PasteAvailabilityProbe`) needs
   Accessibility permission and
-  walks the target's Edit ▸ Paste AX menu item; without AX it returns "unknown" and delivery falls
-  back to copy (safe but means paste never happens for AX-less users). The same unified decision drives
-  `modeStore.canPaste`, which hides the card's Paste button and the bar/search Paste + Cut
-  (`PasteRequiringAction`) actions on a confirmed cannot-paste; unknown keeps them visible. The
-  probe is started by the trigger sites in parallel with selection retrieval and applied before the
-  first frame (probe-before-render, nothing cached), so a same-app focus-context change re-probes
-  cleanly. The click-intent capture reads
+  walks the target's Edit ▸ Paste AX menu item; without AX it returns "unknown", which hides
+  built-in Paste only when a destination is confirmed unavailable. Text insertion is separate
+  evidence (AX settable state), so text paste requires confirmed editability and degrades to copy
+  instead of trusting the app-level menu. The exception is a selection that was actually read
+  through the standard ⌘C path in an app configured for keyboard copy: there an enabled Paste
+  command is the editing contract, so a live selection may paste. A configured `keyboard-copy`
+  policy alone is not enough: apps such as Slack and Discord still read their messages through
+  Accessibility first, so a read-only message keeps the strict check. A browser's web-area policy is
+  excluded even when its read falls back to keyboard copy, so a read-only page still copies.
+  `modeStore.canPaste` still feeds the card's Paste button
+  and palette labels, while Paste/Cut visibility comes from their `isEnabled` gates
+  (`ActionEligibility`). The probe is started by the trigger sites in parallel with selection
+  retrieval and applied before the first frame (probe-before-render, nothing cached), so a
+  same-app focus-context change re-probes cleanly. The click-intent capture reads
   only ⇧ (not ⌘/⌥); the bar/sub-bar take it from mouse-down, while the palette resolves it itself
   (`replace` for ⇧⏎ / the ⇧⏎ badge, else the captured mouse intent) and passes it explicitly into
   the delivery snapshot, and entering the palette resets `pendingClickIntent` so a keyboard run
@@ -685,7 +752,7 @@ lines by height interleaved multi-column text.
   not its provenance; external apps cannot be locked and late writes beyond the response
   window remain a platform limitation. OCR and explicit text/rich-payload results retain
   their supplied-output behavior. Cut still reconstructs plain text and is separate work.
-  The project consumes the released OpenSelection package at `v2.16.0`; for local package development, switch `project.yml` back to `path: openselection`.
+  The project consumes the released OpenSelection package at `v2.16.1`; for local package development, switch `project.yml` back to `path: openselection`.
 
 - Mouse gesture checks precede retrieval. A bounded AX hit-test of the original press rejects
   identifiable toolbar/titlebar chrome, including unchanged fullscreen windows, while
@@ -697,6 +764,40 @@ lines by height interleaved multi-column text.
   timeout on the system-wide element (that would change the process-wide AX default); its
   deadline race bounds it instead, as in `SelectionEditabilityProbe`.
   Multi-clicks also recheck window geometry after their settle delay for delayed zoom/resize updates.
+- Automatic Copy needs a text cue from the gesture. A drag or multi-click is a selection *gesture*,
+  not a selection: the pointer may have been on a scrollbar, a photo, a video, or window content,
+  and the copy tier would post a real ⌘C against an app with nothing selected. AppKit answers that
+  with the system alert sound and a flashing Edit menu (issues #210, #159, #109). `handleMouseUp`
+  therefore requests the copy fallback only when the press, the drag (`mouseDragSawBeam`), or the
+  release showed the I-beam (`textCue` in the selection log); arrow, pointing-hand, and unclassified
+  cursors keep every AX strategy but never reach a synthetic copy for ordinary native apps. Copy-only
+  policies (`keyboard-copy`) and browser web-area policies (`ax-web-area`) are exempt from the
+  pre-AX cursor gate so custom-cursor web pages remain selectable; OpenSelection's copy-evidence
+  gate blocks WebKit browsers (`safariGroup`) when an exposed `AXWebArea` reports no selection
+  without a text cue (closing the Safari #210 hole) while Chromium/Firefox/Arc remain gated on an
+  enabled Edit ▸ Copy command. Keyboard, hold, and hotkey paths are not gated.
+- Capability facts are tri-state and decided in one place. `TargetCapabilities` carries text
+  insertion (Accessibility settable state), pasteboard paste (the Edit ▸ Paste probe), whether the
+  selection was actually read through the keyboard-copy fallback, and target liveness;
+  `ActionEligibility` turns them into visibility and delivery decisions. Text insertion is
+  element-level evidence: a read-only text view exposes a selection range but accepts no edits, and
+  the app-level Paste command is enabled in browsers that cannot insert text at the caret. Cut and
+  text paste therefore require positive editability (paste degrades to copy otherwise), except that
+  a selection actually read through keyboard copy in an app configured for that fallback may paste
+  on an enabled Paste command: there Accessibility could not expose the text surface, so the
+  standard editing contract is the only positive evidence available. A configured `keyboard-copy`
+  policy alone does not qualify, because apps such as Slack and Discord still read their messages
+  through Accessibility first. Browsers keep the strict check even when their read falls back to
+  keyboard copy, because their web-area policy means the fallback is not the app's editing
+  contract. Clipboard and file payloads use the Paste probe because Finder, Preview, and canvases
+  accept them without a text control. OpenSelection v2.16.5 reads settable state during inspect and adds
+  `EditabilityProbe` for sessions that open without a selection. Extensions that declare
+  `input: editableSelection` or `requiresPasteTarget` map onto the same needs; a keyboard-copy
+  exception applies only to delivery, not to those declared gates.
+  Residual debt: a loading action captures editability at selection time and does not re-probe
+  the focused element at delivery, so a focus change inside the same app is caught only by the
+  selection-generation check. `requiresLiveSelection` plus `OCRInputAction` remain a separate
+  input-provenance axis from target capabilities.
 - Mouse-gesture results must be where the gesture was. AX reports the document's selection,
   not the gesture's: Chromium's double-click selects the closest word even over a video, so a
   player with `opacity: 0` controls yields an invisible selection far from the click (issue #162),
@@ -803,18 +904,21 @@ lines by height interleaved multi-column text.
   which drive the same `updatePopupHover`/`updateSubBarHover` pipeline. That path deliberately passes
   `toggleClickThrough: false`: with no monitor to notice pointer re-entry, toggling
   `ignoresMouseEvents` would strand the panel under the cursor. The monitors remain the source of
-  click/scroll/key dismissal. Panel `mouseExited` updates hover and sub-bar grace; it does not
-  dismiss the main popup. Group and AI Tools buttons route SwiftUI `.onHover` solely through
+  click/scroll/key dismissal. A freshly shown panel syncs click-through from the live pointer when a
+  global monitor exists, so a card that opens with the pointer on its shadow ring is inert from the
+  first frame instead of resolving the cursor for an interactive transparent window. Panel
+  `mouseExited` updates hover and sub-bar grace; it does not dismiss the main popup. Group and AI Tools buttons route SwiftUI `.onHover` solely through
   the local fallback; it cannot start or cancel dwell while cursor tracking owns hover. Both
   paths use the same target-transition handler, so duplicate entries and stale local exits cannot
   restart dwell or cancel a different group's timer. Pointer-distance dismissal in fullscreen remains dependent on monitor
   delivery and is not supplied by this tracking-area path.
 - Adjacent group buttons share that corridor. While a sub-bar is open, `SubBarAim` keeps it
   when the pointer moves inside the triangle from its previous position to the open row's near
-  edge, including across the next group button (#194). That group replaces the row when the
-  pointer leaves the triangle or rests for `SubBarAim.switchDwell` (200 ms). Non-group
-  neighbors still only cancel grace; they do not open a row. The keep-or-switch decision is a
-  pure function of the pointer samples, the visible sub-bar rect, and the rest time.
+  edge, including across the next group button (#194). Leaving the triangle starts the same
+  `SubBarAim.switchDwell` (200 ms) countdown as resting on the button; the next group then replaces
+  the row. A non-group immediate neighbor uses the same triangle and dwell window, but its
+  resolution is dismissal instead of a switch. The keep/switch/dismiss decision is a pure function
+  of the pointer samples, the visible sub-bar rect, and the rest time.
 - Tooltip and sub-bar windows follow the toast Space recovery. Both panels include
   `canJoinAllApplications`. Each show schedules one 150 ms check; a reused window that is
   invisible or off the active Space is replaced once, keeping its content view and frame,
@@ -873,6 +977,13 @@ lines by height interleaved multi-column text.
   their permits until they exit, so timed-out workers cannot accumulate unbounded threads.
   Saturation fails closed (no clipboard fallback) while those workers finish. The main actor
   remains responsive throughout.
+- OpenClip's own surfaces never feed gesture probes. When OpenClip owns focus or has a visible
+  window, the palette editability probe returns unknown rather than resolve an AX focused element
+  that may be its own SwiftUI overlay; unknown editability keeps paste on its safe copy fallback.
+  A system-cancelled mouse press (`.mouseCancelled` on macOS 26+) clears the press point, gesture
+  window, chrome flag, and pending retrieval/hold, and advances the press generation, so a hold
+  that already fired but is still retrieving drops its delivery. A cancelled press never
+  surfaces a popup.
 
 ## Test isolation
 
@@ -923,9 +1034,11 @@ Its stable preview viewport pins the contextual island at a left inset as the ma
 Per-action contextual exclusions do not change the static sample. The main bar's Actions Per Page setting
 and width budget apply to the standard island independently of the contextual island.
 
-Outer bar hover insets are 3 pt on each exposed edge, matching the vertical inset; sub-bars
-account for their existing 1 pt row padding. Contextual edge rounding uses island-local offsets
-independently of the global hover index, including when the contextual island is on the right.
+Outer bar hover insets are 3 pt at each exposed edge, matching the vertical inset; sub-bars
+account for their existing 1 pt row padding. Text buttons take that inset on the exposed side
+only and offset the label by half of it, so the pill keeps its width and the word stays centered.
+Contextual edge rounding uses island-local offsets independently of the global hover index,
+including when the contextual island is on the right.
 
 ## Actions per page ([#148](https://github.com/ganeshmshetty/openclip/issues/148))
 
@@ -938,7 +1051,7 @@ Actual capacity depends on the popup display, scale, controls, and rendered acti
 
 Extension requirements now declare `content: ["url", "email", "date", "path", "phone", "address"]` (any listed type). A lazy, lock-protected cache on each immutable `SelectionContext` supplies the same ordered recognition results to applicability and JS execution; cursor/editability copies retain the cache. URL/email scans share their native link results. Content requirements classify an action as contextual while preserving user exclusions and existing input/destination/app/regex gates. JS receives deeply frozen `openclip.input.detected` arrays, and all JS HTTP/HTTPS effects preserve source-browser routing independently of content requirements. Open Link, Add Event, and Reveal in Finder share the native detector; Finder existence checks remain platform-side and bounded, with cached exact lexical candidates checked before cleaned alternatives so literal filename punctuation survives.
 
-The former expression evaluator was retired. Manifests declaring `requirements.expression` fail decoding with an actionable migration diagnostic instead of dropping their gate. No catalog manifest used it in the implementation inventory. Path detection is lexical and does not guarantee existence; native date/phone/address recognition remains dependent on system formats. URL scanning now covers the complete selection rather than the old 2,000-character prefix. Very large selections may incur synchronous native detection latency once per requested type. Colors/JSON remain deferred. Arbitrary JS applicability callbacks now ship as the narrow, file-based `requirements.predicate` gate: one CommonJS function, read-only input, package-confined `require`, a 5 ms budget, and fail-open errors/timeouts. Contextual promotion follows the uniform narrowing-requirement rule and can be overridden with the action-level `contextual` boolean; user settings still win. Packages using content requirements reserve the 1.9.0 compatibility floor and must wait for its release before store publication.
+The former expression evaluator was retired. Manifests declaring `requirements.expression` fail decoding with an actionable migration diagnostic instead of dropping their gate. No catalog manifest used it in the implementation inventory. Path detection is lexical and does not guarantee existence; native date/phone/address recognition remains dependent on system formats. URL scanning now covers the complete selection rather than the old 2,000-character prefix. Very large selections may incur synchronous native detection latency once per requested type. Colors/JSON remain deferred. Arbitrary JS applicability callbacks now ship as the narrow, file-based `requirements.predicate` gate: one CommonJS function, read-only input, package-confined `require`, a 5 ms budget, and fail-open errors/timeouts. Contextual promotion follows the uniform narrowing-requirement rule and can be overridden with the action-level `contextual` boolean; user settings still win. Destination gates such as `requiresPasteTarget` do not promote on their own. Packages using content requirements reserve the 1.9.0 compatibility floor and must wait for its release before store publication.
 
 ## URL opening
 
@@ -948,4 +1061,47 @@ JavaScript `openclip.openURL` HTTP/HTTPS effect uses the same routing, regardles
 requirements; other schemes retain their system handlers. Effects run through the existing
 BrowserTabOpener front-window scripting and LaunchServices fallback. JavaScript owns its loop
 and deduplication when opening multiple URLs. Firefox has no tab scripting; from a private window
-(detected by the English "Private Browsing" title suffix) it runs `firefox --private-window URL`.
+(detected by the English "Private Browsing" title suffix) it launches Firefox through LaunchServices
+with `--private-window URL` and a forced new instance. A bare executable launch makes OpenClip the
+TCC-responsible process on macOS 27, which cannot read the protected Firefox profile; LaunchServices
+makes Firefox responsible instead. The forced new instance is required because LaunchServices drops
+arguments when it reuses a running app. Firefox forwards the argv to the running instance and exits,
+so the tab lands in the existing private window. A non-default Firefox profile can still miss the
+remote port and start a second instance; OpenClip cannot read `profiles.ini` for the same TCC reason.
+
+## Default app blocks
+
+`DefaultAppRules.disabledApps` ships a `disabled: true` catalog rule for VMs, remote desktops,
+emulators, and canvas-first apps. It is a normal rule layer: a user rule with `disabled: false`
+overrides it, and the menu bar's **Disable in <App>** item writes exactly that override. `AppFilter`
+is now only the never-target tier (OpenClip itself, Dock, SystemUIServer, the character palette,
+PopClip, and the bundle-less Java launcher); it runs before the rules engine, so those identities
+cannot be re-enabled from a rule file.
+
+Known UI gap: the Rules page lists only user rules. A default-blocked app therefore shows
+"No App Rules Configured" there until the menu bar writes an override, and the row switch reads the
+effective policy so it never claims a blocked app is enabled. Planned: one merged list with a
+Default badge and Reset-to-default.
+
+## Double-tap modifier trigger & website rule modes
+
+- `DoubleTapModifierMonitor` listens for global and local `NSEvent` events (`.flagsChanged`,
+  `.keyDown`, mouse downs, `.scrollWheel`, and workspace app activation — no `CGEventTap`, so it
+  uses the existing Accessibility grant without an Input Monitoring prompt) and drives
+  `DoubleTapModifierStateMachine` (0.30 s hold/gap thresholds). Any non-modifier key, extra
+  modifier, click, real scroll event, or app switch interrupts the sequence; real scroll events also
+  cancel an in-flight async retrieval task (`cancelTrigger()`), while zero-delta `.mayBegin`/`.cancelled`
+  trackpad touch phases leave both intact.
+- Popup-mode behavior differs deliberately across modes: when visible in `.actions`, a double-tap
+  dismisses the bar; in `.search` or when `cardIsModal` is true for the active app, it is ignored;
+  in `.content` (unpinned inline preview), it falls through to re-evaluate the live selection.
+  Unlike `⌥⌘C`, empty selections are silent no-ops with no clipboard fallback.
+- `WebsiteRule` (`WebsiteRuleMode`: `.disabled` | `.hotkeyOnly`) gives websites the same contract
+  as app rules, with specificity precedence (section > site, subdomain > parent domain, literal >
+  wildcard, `.disabled` on equal specificity) and legacy `"websites"` entries decoding as `.disabled`.
+  `MacSelectionMonitor` skips all retrieval and clears `latestSelection` on `.disabled` sites, keeps
+  AX-only passive caching on `.hotkeyOnly` sites, and blocks Hold Mouse on both. Explicit triggers
+  (`HotkeyManager` `⌥⌘C`/action hotkeys and `DoubleTapModifierMonitor`) check `BrowserDocumentURL`
+  with `ignoreCache: true` whenever a `.disabled` website rule exists, and `MacSelectionMonitor`
+  invalidates the browser URL cache on `.command`/`.control` shortcuts so tab switches never serve a
+  stale allowed URL.
