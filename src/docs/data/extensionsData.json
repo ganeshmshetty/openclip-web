@@ -2627,14 +2627,14 @@
       "id": "com.openclip.render-mermaid",
       "pkgName": "RenderMermaid.openclipext",
       "name": "Render Mermaid",
-      "description": "Turn selected Mermaid code into SVG or PNG diagrams, offline with Pele.",
+      "description": "Turn selected Mermaid code into SVG or PNG diagrams, offline with Mermaid 13.",
       "author": "OpenClip Team",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "minOpenClipVersion": "1.7.0",
       "actionType": "Shell Script",
       "sourceURL": "https://github.com/ganeshmshetty/openclip-extensions/tree/main/raw/RenderMermaid.openclipext",
       "hasAuthoredReadme": true,
-      "readmeMarkdown": "# Render Mermaid\n\nTurn selected Mermaid code into an SVG or PNG diagram using [Pele](https://pele.run/). Rendering happens entirely on your Mac, with no account, API key, or network connection required.\n\nSelect raw Mermaid code or a complete fenced `mermaid` block, open OpenClip, and choose **Render Mermaid**. The result card lets you preview, copy, save, or open the diagram. Right-click or Shift-click the action to copy the diagram file immediately.\n\nIn the action's settings, choose:\n\n| Option | Choices | Default |\n| --- | --- | --- |\n| Format | SVG (vector), PNG (image) | SVG |\n| Theme | Light, dark | Light |\n| Transparent background | On, off | Off |\n| Font size | 12, 16, 20, 24 pixels | 16 |\n| Padding | 8, 16, 24, 32 pixels | 8 |\n| PNG scale multiplier | 1×, 2×, 3× | 2× |\n\nPNG scale affects image resolution; SVG remains a vector at any zoom. PNG export supports up to 8,192 pixels on either edge and 16 megapixels total. For larger diagrams, reduce the PNG scale or choose SVG.\n\nTry selecting this code:\n\n```mermaid\nflowchart LR\n  A[Select Mermaid code] --> B[Render Mermaid]\n  B --> C[SVG diagram]\n```\n\nSupports Pele's built-in diagram types, including flowcharts, sequences, class diagrams, state diagrams, Gantt charts, and pie charts. Exports use fixed colors for use in other apps. Colors set explicitly in Mermaid code override the theme. External images and clickable links are disabled. Invalid code shows an error instead of producing a file.\n\nRequires **OpenClip 1.7.0 or later**. Pele is bundled; PNG conversion uses macOS's built-in image APIs. Node.js and additional tools are not needed to use this extension. The defaults work without configuration.\n\nPowered by [Pele](https://github.com/obsidianmd/pele), distributed under the MIT license. Third-party license notices are included in the package.\n\nThe icon is a monochrome adaptation of the [Mermaid logo](https://mermaid.js.org/favicon.svg), with its MIT license included in the package.",
+      "readmeMarkdown": "# Render Mermaid\n\nTurn selected Mermaid code into an SVG or PNG diagram using official [Mermaid](https://mermaid.js.org/) (`13.0.0`). Rendering happens entirely on your Mac, with no account, API key, or network connection required.\n\nSelect raw Mermaid code or a complete fenced `mermaid` block, open OpenClip, and choose **Render Mermaid**. The result card lets you preview, copy, save, or open the diagram. Right-click or Shift-click the action to copy the diagram file immediately.\n\nIn the action's settings, choose:\n\n| Option | Choices | Default |\n| --- | --- | --- |\n| Format | SVG (vector), PNG (image) | SVG |\n| Theme | Light, dark | Light |\n| Transparent background | On, off | Off |\n| Font size | 12, 16, 20, 24 pixels | 16 |\n| Padding | 8, 16, 24, 32 pixels | 8 |\n| PNG scale multiplier | 1×, 2×, 3× | 2× |\n\nPNG scale affects image resolution; SVG remains a vector at any zoom. PNG export supports up to 8,192 pixels on either edge and 16 megapixels total. For larger diagrams, reduce the PNG scale or choose SVG.\n\nTry selecting this code:\n\n```mermaid\nflowchart LR\n  A[Select Mermaid code] --> B[Render Mermaid]\n  B --> C[SVG diagram]\n```\n\nSupports all 34 built-in Mermaid 13 diagram types, including flowcharts, sequence diagrams, class diagrams, state diagrams, ER diagrams, Gantt charts, pie charts, mindmaps, C4 diagrams, and architecture diagrams. Exports use fixed colors for use in other apps. Colors set explicitly in Mermaid code override the theme. External images and clickable links are disabled. Invalid code shows an error instead of producing a file.\n\nRequires **OpenClip 1.7.0 or later**. Mermaid 13 is bundled; PNG conversion uses macOS's built-in image APIs. Node.js and additional tools are not needed to use this extension. The defaults work without configuration.\n\nPowered by [Mermaid](https://github.com/mermaid-js/mermaid), distributed under the MIT license. Third-party license notices are included in the package.\n\nThe icon is a monochrome adaptation of the [Mermaid logo](https://mermaid.js.org/favicon.svg), with its MIT license included in the package.",
       "options": [
         {
           "identifier": "format",
@@ -2706,9 +2706,9 @@
       ],
       "keywords": [
         "mermaid",
-        "pele",
         "diagram",
         "flowchart",
+        "sequence",
         "svg",
         "png"
       ],
