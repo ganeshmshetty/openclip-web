@@ -4,7 +4,7 @@ import { diagramHash } from '../diagram-hash';
 /**
  * Inlines the pre-rendered SVG for a ```mermaid fence.
  *
- * The markup is inlined rather than referenced with `<img src>` so pele's CSS
+ * The markup is inlined rather than referenced with `<img src>` so Mermaid's CSS
  * variables resolve against the page theme — one generated SVG serves light and
  * dark with no second render and no client JavaScript.
  *

@@ -30,9 +30,9 @@
     "fumadocs-ui": "^17.0.4",
     "lucide-react": "^1.28.0",
     "marked": "^18.0.11",
+    "mermaid": "^13.0.0",
     "motion": "^13.1.0",
     "next": "16.4.5",
-    "pele": "^1.6.0",
     "prismjs": "^1.30.0",
     "react": "19.2.4",
     "react-dom": "19.2.4"

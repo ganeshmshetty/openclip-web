@@ -71,17 +71,53 @@
     0 0 0 0.5px rgba(0, 0, 0, 0.05),
     inset 0 1px 0 rgba(255, 255, 255, 0.6);
 
-  /* Pele diagram theme. These read the tokens above, so the mermaid SVGs rendered
-     for extension READMEs adapt to light/dark without a second render. */
-  --pele-bg: transparent;
-  --pele-fg: var(--text-primary);
-  --pele-muted: var(--text-tertiary);
-  --pele-line: var(--text-secondary);
-  --pele-surface: var(--bg-surface);
-  --pele-surface-alt: var(--bg-tertiary);
-  --pele-border: var(--border-strong);
-  --pele-accent: var(--accent);
-  --pele-radius: 6px;
+  /* Mermaid 13 diagram theme. Rendered SVGs read these variables, so extension
+     README diagrams follow the site tokens in both light and dark modes. */
+  --mermaid-fontFamily: var(--font-sans);
+  --mermaid-fontSize: 14px;
+  --mermaid-strokeWidth: 1.5px;
+  --mermaid-dropShadow: none;
+  --mermaid-background: transparent;
+  --mermaid-radius: 8px;
+  --mermaid-primaryColor: var(--bg-surface);
+  --mermaid-mainBkg: var(--bg-surface);
+  --mermaid-secondaryColor: var(--bg-tertiary);
+  --mermaid-tertiaryColor: var(--bg-surface-hover);
+  --mermaid-primaryTextColor: var(--text-primary);
+  --mermaid-secondaryTextColor: var(--text-primary);
+  --mermaid-tertiaryTextColor: var(--text-primary);
+  --mermaid-textColor: var(--text-primary);
+  --mermaid-titleColor: var(--text-primary);
+  --mermaid-nodeTextColor: var(--text-primary);
+  --mermaid-lineColor: var(--text-secondary);
+  --mermaid-defaultLinkColor: var(--text-secondary);
+  --mermaid-arrowheadColor: var(--text-secondary);
+  --mermaid-primaryBorderColor: var(--border-strong);
+  --mermaid-secondaryBorderColor: var(--border-subtle);
+  --mermaid-tertiaryBorderColor: var(--border-subtle);
+  --mermaid-nodeBorder: var(--border-strong);
+  --mermaid-clusterBkg: var(--bg-surface-hover);
+  --mermaid-clusterBorder: var(--border-subtle);
+  --mermaid-edgeLabelBackground: var(--bg-app);
+  --mermaid-noteBkgColor: var(--bg-tertiary);
+  --mermaid-noteTextColor: var(--text-primary);
+  --mermaid-noteBorderColor: var(--border-strong);
+  --mermaid-errorBkgColor: var(--accent-soft);
+  --mermaid-errorTextColor: var(--accent);
+  --mermaid-actorBkg: var(--bg-surface);
+  --mermaid-actorBorder: var(--border-strong);
+  --mermaid-badgeBkg: var(--bg-tertiary);
+  --mermaid-badgeTextColor: var(--text-primary);
+  --mermaid-calloutBkg: var(--accent-soft);
+  --mermaid-calloutBorder: var(--accent-border);
+  --mermaid-calloutTextColor: var(--text-primary);
+  --mermaid-linkLabelBkg: var(--bg-app);
+  --mermaid-rowBkg: var(--bg-surface);
+  --mermaid-rowAltBkg: var(--bg-surface-hover);
+  --mermaid-mutedBkg: var(--bg-tertiary);
+  --mermaid-mutedBorder: var(--border-subtle);
+  --mermaid-softBorder: var(--border-subtle);
+  --mermaid-frameBorder: var(--border-strong);
 
   color-scheme: light dark;
 
