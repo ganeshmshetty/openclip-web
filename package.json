@@ -23,7 +23,6 @@
     "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
-    "@types/marked": "^6.0.0",
     "@types/prismjs": "^1.26.6",
     "animejs": "^5.0.0",
     "fumadocs-core": "^17.0.4",
