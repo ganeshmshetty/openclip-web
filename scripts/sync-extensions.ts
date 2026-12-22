@@ -1,6 +1,55 @@
-import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, copyFileSync, rmSync } from 'fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, copyFileSync, rmSync, mkdtempSync } from 'fs';
 import { join, resolve } from 'path';
 import { createHash } from 'crypto';
+import { spawnSync } from 'child_process';
+import { tmpdir } from 'os';
+
+const EXTENSIONS_ARCHIVE_URL =
+  'https://codeload.github.com/ganeshmshetty/openclip-extensions/tar.gz/refs/heads/main';
+const githubToken = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
+
+async function downloadExtensionsArchive(): Promise<{ root: string; extensionsRoot: string }> {
+  const headers: HeadersInit = { 'User-Agent': 'OpenClip-Web-Build' };
+  if (githubToken) headers.Authorization = `Bearer ${githubToken}`;
+
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    let root: string | undefined;
+    try {
+      const res = await fetch(EXTENSIONS_ARCHIVE_URL, {
+        headers,
+        signal: AbortSignal.timeout(30000),
+      });
+      if (!res.ok) throw new Error(`GitHub returned ${res.status}`);
+      const archive = Buffer.from(await res.arrayBuffer());
+      if (archive.length === 0) throw new Error('GitHub returned an empty archive');
+
+      root = mkdtempSync(join(tmpdir(), 'openclip-extensions-'));
+      const archivePath = join(root, 'extensions.tar.gz');
+      const extensionsRoot = join(root, 'extensions');
+      mkdirSync(extensionsRoot, { recursive: true });
+      writeFileSync(archivePath, archive);
+
+      const tar = spawnSync('tar', ['-xf', archivePath, '-C', extensionsRoot, '--strip-components=1'], {
+        encoding: 'utf-8',
+      });
+      if (tar.error) throw tar.error;
+      if (tar.status !== 0) {
+        throw new Error(`tar exited with ${tar.status}: ${tar.stderr?.trim() || ''}`);
+      }
+      rmSync(archivePath, { force: true });
+      if (!existsSync(join(extensionsRoot, 'raw'))) {
+        throw new Error('archive does not contain raw/');
+      }
+      return { root, extensionsRoot };
+    } catch (err) {
+      if (root) rmSync(root, { recursive: true, force: true });
+      lastError = err;
+      if (attempt < 3) await new Promise((r) => setTimeout(r, 1000 * attempt));
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
+}
 
 export interface SyncedOption {
   identifier: string;
@@ -221,10 +270,8 @@ function synthesizeReadme(data: {
   return lines.join('\n');
 }
 
-export function syncExtensions() {
-  const repoRoot = resolve(__dirname, '../../');
+export async function syncExtensions(): Promise<void> {
   const webRoot = resolve(__dirname, '../');
-  const extensionsRawDir = join(repoRoot, 'Extensions/raw');
   const outputDir = join(webRoot, 'src/docs/data');
   const outputFile = join(outputDir, 'extensionsData.json');
 
@@ -232,7 +279,7 @@ export function syncExtensions() {
     mkdirSync(outputDir, { recursive: true });
   }
 
-  // Fallback cache if Extensions/raw is not present (e.g. headless Vercel deploy without submodule)
+  // Fallback cache if GitHub is unavailable.
   let existingMap = new Map<string, SyncedExtensionData>();
   if (existsSync(outputFile)) {
     try {
@@ -245,21 +292,25 @@ export function syncExtensions() {
     } catch {}
   }
 
-  const results: Record<string, SyncedExtensionData> = {};
+  let archiveRoot: string;
+  let extensionsRoot: string;
+  try {
+    const archive = await downloadExtensionsArchive();
+    archiveRoot = archive.root;
+    extensionsRoot = archive.extensionsRoot;
+  } catch (err) {
+    console.warn(`[Extensions Sync] ⚠ ${(err as Error).message}; using cached data.`);
+    if (existingMap.size > 0) return;
+    throw new Error('No extension data available from GitHub and no cached extensionsData.json', { cause: err });
+  }
 
-  if (!existsSync(extensionsRawDir)) {
-    console.warn(`[Extensions Sync] ⚠ Extensions/raw directory not found at ${extensionsRawDir}. Using cached data.`);
-    if (existingMap.size > 0) {
-      for (const [k, v] of existingMap) {
-        results[k] = v;
-      }
-      return;
-    }
-  } else {
-    console.log('[Extensions Sync] Scanning extensions from Extensions/raw...');
+  try {
+    const results: Record<string, SyncedExtensionData> = {};
+    const extensionsRawDir = join(extensionsRoot, 'raw');
+    console.log('[Extensions Sync] Scanning extensions from GitHub archive...');
     const entries = readdirSync(extensionsRawDir);
 
-    const catalogPath = join(repoRoot, 'Extensions/published/catalog.json');
+    const catalogPath = join(extensionsRoot, 'published/catalog.json');
     const publishedIds = new Set<string>();
     if (existsSync(catalogPath)) {
       try {
@@ -396,24 +447,26 @@ export function syncExtensions() {
         console.error(`[Extensions Sync] Error processing ${dirName}:`, err);
       }
     }
+
+    const sortedResults = Object.fromEntries(
+      Object.entries(results).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    );
+    const payload = {
+      count: Object.keys(sortedResults).length,
+      // Icons actually copied into public/icons/extensions. The live catalog can be
+      // newer than the synced archive, so this tells the store which icons it
+      // can serve statically and which need the same-origin proxy.
+      icons: listPublishedIcons(extensionsRoot, webRoot),
+      extensions: sortedResults,
+    };
+
+    writeFileSync(outputFile, JSON.stringify(payload, null, 2), 'utf-8');
+    console.log(`[Extensions Sync] ✓ Successfully synchronized ${Object.keys(results).length} extensions to ${outputFile}`);
+
+    copyPublishedIcons(extensionsRoot, webRoot);
+  } finally {
+    rmSync(archiveRoot, { recursive: true, force: true });
   }
-
-  const sortedResults = Object.fromEntries(
-    Object.entries(results).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-  );
-  const payload = {
-    count: Object.keys(sortedResults).length,
-    // Icons actually copied into public/icons/extensions. The live catalog can be
-    // newer than the local extensions clone, so this tells the store which icons it
-    // can serve statically and which need the same-origin proxy.
-    icons: listPublishedIcons(repoRoot),
-    extensions: sortedResults,
-  };
-
-  writeFileSync(outputFile, JSON.stringify(payload, null, 2), 'utf-8');
-  console.log(`[Extensions Sync] ✓ Successfully synchronized ${Object.keys(results).length} extensions to ${outputFile}`);
-
-  copyPublishedIcons(repoRoot, webRoot);
 }
 
 /**
@@ -421,16 +474,15 @@ export function syncExtensions() {
  * from its own origin. They used to be fetched by the browser from
  * cdn.jsdelivr.net — 130+ third-party requests on every store visit.
  *
- * Vercel builds have no `Extensions/` clone, so the committed copies are what
- * ships there; the early return keeps them intact.
+ * When GitHub is unreachable, the committed copies in public/icons/extensions are kept.
  */
 /**
- * Ids with a local icon file, lower-cased. Empty when the extensions clone is absent
- * (Vercel), where the committed `public/icons/extensions` copies are used instead.
+ * Ids with a local icon file, lower-cased. Empty when the archive is absent,
+ * where the committed `public/icons/extensions` copies are used instead.
  */
-function listPublishedIcons(repoRoot: string): string[] {
-  const dir = join(repoRoot, 'Extensions/published/icons');
-  const targetDir = join(repoRoot, 'web/public/icons/extensions');
+function listPublishedIcons(extensionsRoot: string, webRoot: string): string[] {
+  const dir = join(extensionsRoot, 'published/icons');
+  const targetDir = join(webRoot, 'public/icons/extensions');
   const source = existsSync(dir) ? dir : targetDir;
   if (!existsSync(source)) return [];
   return readdirSync(source)
@@ -439,12 +491,12 @@ function listPublishedIcons(repoRoot: string): string[] {
     .sort();
 }
 
-function copyPublishedIcons(repoRoot: string, webRoot: string) {
-  const sourceDir = join(repoRoot, 'Extensions/published/icons');
+function copyPublishedIcons(extensionsRoot: string, webRoot: string) {
+  const sourceDir = join(extensionsRoot, 'published/icons');
   const targetDir = join(webRoot, 'public/icons/extensions');
 
   if (!existsSync(sourceDir)) {
-    console.log('[Extensions Sync] · No local icons source; keeping committed copies in public/icons/extensions.');
+    console.log('[Extensions Sync] · No published icons in archive; keeping committed copies in public/icons/extensions.');
     return;
   }
 
@@ -470,13 +522,19 @@ function copyPublishedIcons(repoRoot: string, webRoot: string) {
   );
 }
 
-syncExtensions();
+async function main() {
+  await syncExtensions();
+  const iconsDir = join(__dirname, '../public/icons/extensions');
+  const iconHashes = Object.fromEntries(
+    readdirSync(iconsDir).filter((file) => file.endsWith('.svg')).sort().map((file) => [
+      file.slice(0, -4).toLowerCase(),
+      createHash('sha256').update(readFileSync(join(iconsDir, file))).digest('hex').slice(0, 16),
+    ])
+  );
+  writeFileSync(join(__dirname, '../src/lib/extension-icon-hashes.json'), `${JSON.stringify(iconHashes, null, 2)}\n`);
+}
 
-const iconsDir = join(__dirname, '../public/icons/extensions');
-const iconHashes = Object.fromEntries(
-  readdirSync(iconsDir).filter((file) => file.endsWith('.svg')).sort().map((file) => [
-    file.slice(0, -4).toLowerCase(),
-    createHash('sha256').update(readFileSync(join(iconsDir, file))).digest('hex').slice(0, 16),
-  ])
-);
-writeFileSync(join(__dirname, '../src/lib/extension-icon-hashes.json'), `${JSON.stringify(iconHashes, null, 2)}\n`);
+main().catch((err) => {
+  console.error(`[Extensions Sync] ✗ ${(err as Error).message}`);
+  process.exit(1);
+});

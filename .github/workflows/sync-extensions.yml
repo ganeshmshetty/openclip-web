@@ -25,13 +25,6 @@ jobs:
           path: web
           fetch-depth: 0
 
-      - name: Checkout extension catalog
-        uses: actions/checkout@v4
-        with:
-          repository: ganeshmshetty/openclip-extensions
-          path: Extensions
-          fetch-depth: 1
-
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -39,6 +32,8 @@ jobs:
 
       - name: Sync extensions
         working-directory: web
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bun run sync-extensions
 
       - name: Commit and push changes
