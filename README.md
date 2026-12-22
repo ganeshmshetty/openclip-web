@@ -35,7 +35,7 @@ Config lives in `wrangler.jsonc`. Workers Builds runs **`bun run build`** and th
   does not support `headers()`/`redirects()` in `next.config.ts`.
 - **Builds fail if GitHub can't serve the extensions catalog or stats**, rather than shipping an
   empty store or zeroed download counts. Optional syncs (`extensionsData.json`, `CHANGELOG.md`,
-  star count) fall back to their committed copies when GitHub is unavailable.
+  `public/agent-prompt.txt`, star count) fall back to their committed copies when GitHub is unavailable.
 
 ### Environment
 
