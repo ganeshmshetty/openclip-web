@@ -11,7 +11,7 @@ There are two localization styles: external locale catalogs (recommended for cat
 
 OpenClip and the extension catalog share one supported-language roster:
 
-`en`, `de`, `es`, `fr`, `ja`, `ko`, `nl`, `pt-BR`, `zh-Hans`, `zh-Hant`
+`en`, `de`, `es`, `fr`, `it`, `ja`, `ko`, `nl`, `pt-BR`, `zh-Hans`, `zh-Hant`
 
 Extension packages using external locale catalogs must include one `locales/<bcp47>.json` file for every language in that roster. Adding a new language is a coordinated change to the app and extension catalog; other system languages fall back to English.
 
@@ -27,6 +27,7 @@ MyExtension.openclipext/
     de.json
     es.json
     fr.json
+    it.json
     ja.json
     ko.json
     nl.json
