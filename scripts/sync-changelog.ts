@@ -1,19 +1,37 @@
-import { existsSync, copyFileSync, readFileSync, writeFileSync } from 'fs';
+import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
 
-const rootChangelog = join(__dirname, '../../CHANGELOG.md');
+const CHANGELOG_URL = 'https://raw.githubusercontent.com/ganeshmshetty/openclip/main/CHANGELOG.md';
 const webChangelog = join(__dirname, '../CHANGELOG.md');
+const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
 
-if (existsSync(rootChangelog)) {
+async function main() {
   try {
-    const rootContent = readFileSync(rootChangelog, 'utf-8');
-    writeFileSync(webChangelog, rootContent, 'utf-8');
-    console.log('[Changelog] ✓ Successfully synced CHANGELOG.md to web directory.');
+    const headers: HeadersInit = { 'User-Agent': 'OpenClip-Web-Build' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    const res = await fetch(CHANGELOG_URL, {
+      headers,
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) throw new Error(`GitHub returned ${res.status}`);
+    const next = await res.text();
+    if (!next.trim()) throw new Error('GitHub returned an empty CHANGELOG.md');
+
+    if (existsSync(webChangelog) && readFileSync(webChangelog, 'utf-8') === next) {
+      console.log('[Changelog] ✓ CHANGELOG.md is already up to date');
+      return;
+    }
+
+    writeFileSync(webChangelog, next, 'utf-8');
+    console.log('[Changelog] ✓ Successfully synced CHANGELOG.md from GitHub');
   } catch (err) {
-    console.warn('[Changelog] ⚠ Could not copy root CHANGELOG.md:', err);
+    if (existsSync(webChangelog)) {
+      console.warn(`[Changelog] ⚠ ${(err as Error).message}; using existing web/CHANGELOG.md`);
+    } else {
+      console.warn(`[Changelog] ⚠ ${(err as Error).message}; no local CHANGELOG.md found`);
+    }
   }
-} else if (existsSync(webChangelog)) {
-  console.log('[Changelog] Using existing web/CHANGELOG.md');
-} else {
-  console.warn('[Changelog] ⚠ No CHANGELOG.md found in root or web directory.');
 }
+
+main();

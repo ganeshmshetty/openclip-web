@@ -34,7 +34,8 @@ Config lives in `wrangler.jsonc`. Workers Builds runs **`bun run build`** and th
 - **Headers and redirects** belong in `public/_headers` and `public/_redirects`; a static export
   does not support `headers()`/`redirects()` in `next.config.ts`.
 - **Builds fail if GitHub can't serve the extensions catalog or stats**, rather than shipping an
-  empty store or zeroed download counts.
+  empty store or zeroed download counts. Optional syncs (`extensionsData.json`, `CHANGELOG.md`,
+  star count) fall back to their committed copies when GitHub is unavailable.
 
 ### Environment
 
@@ -53,10 +54,10 @@ bunx wrangler secret put GITHUB_TOKEN
 ### Publishing a catalog change
 
 The extensions publish workflow dispatches the `sync-extensions` workflow in this repo. That
-workflow copies the latest catalog and icons into `public/icons/extensions`, regenerates
-`extension-icon-hashes.json` and `extensionsData.json`, and pushes to `main`. The push triggers the
-normal Cloudflare build. Use the Workers Builds deploy hook from the Cloudflare dashboard if you
-need a rebuild without a commit.
+workflow downloads the `openclip-extensions` GitHub archive, copies the latest catalog metadata and
+icons into `public/icons/extensions`, regenerates `extension-icon-hashes.json` and
+`extensionsData.json`, and pushes to `main`. The push triggers the normal Cloudflare build. Use the
+Workers Builds deploy hook from the Cloudflare dashboard if you need a rebuild without a commit.
 
 ### First deploy / domain cutover
 
