@@ -1,6 +1,9 @@
 @import "tailwindcss" source(none);
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
 
 @source "../";
+@source "../../node_modules/fumadocs-ui/dist/**/*.js";
 
 @theme {
   --color-bg-app: var(--bg-app);
@@ -68,8 +71,8 @@
     0 0 0 0.5px rgba(0, 0, 0, 0.05),
     inset 0 1px 0 rgba(255, 255, 255, 0.6);
 
-  /* Pele diagram theme. These read the tokens above, so the pre-rendered mermaid
-     SVGs (scripts/render-diagrams.ts) adapt to light/dark without a second render. */
+  /* Pele diagram theme. These read the tokens above, so the mermaid SVGs rendered
+     for extension READMEs adapt to light/dark without a second render. */
   --pele-bg: transparent;
   --pele-fg: var(--text-primary);
   --pele-muted: var(--text-tertiary);
@@ -132,6 +135,33 @@
     0 1px 2px rgba(0, 0, 0, 0.4),
     0 0 0 0.5px rgba(255, 255, 255, 0.08),
     inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+/* Fumadocs defaults use its own neutral palette. Point them at the site tokens so
+   docs share surfaces, borders, and accent with the marketing pages in both themes. */
+:root {
+  --color-fd-background: var(--bg-app);
+  --color-fd-foreground: var(--text-primary);
+  --color-fd-muted: var(--bg-surface-hover);
+  --color-fd-muted-foreground: var(--text-secondary);
+  --color-fd-popover: var(--bg-elevated);
+  --color-fd-popover-foreground: var(--text-primary);
+  --color-fd-card: var(--bg-surface);
+  --color-fd-card-foreground: var(--text-primary);
+  --color-fd-border: var(--border-subtle);
+  --color-fd-primary: var(--accent);
+  --color-fd-primary-foreground: #ffffff;
+  --color-fd-secondary: var(--bg-surface-hover);
+  --color-fd-secondary-foreground: var(--text-primary);
+  --color-fd-accent: var(--bg-surface-hover);
+  --color-fd-accent-foreground: var(--text-primary);
+  --color-fd-ring: var(--accent);
+}
+
+:root #nd-sidebar {
+  --color-fd-muted: var(--bg-surface-hover);
+  --color-fd-secondary: var(--bg-surface-hover);
+  --color-fd-muted-foreground: var(--text-secondary);
 }
 
 * {

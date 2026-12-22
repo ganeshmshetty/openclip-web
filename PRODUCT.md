@@ -59,7 +59,7 @@ Positioning note (confirmed): the headline angle is "select text, do things, ins
 
 - `.agents/product-marketing.md` (v1, 2026-08-16) — full marketing context: audience, JTBD, differentiation, objections, customer language, proof points.
 - `src/app/layout.tsx` — JSON-LD (WebSite + SoftwareApplication: free, macOS 14.0+, downloadUrl), SEO metadata, theme handling.
-- `src/docs/content/*.tsx` — user guide, extension authoring, runtimes & APIs, architecture docs (registry in `src/docs/registry.ts`).
+- `content/docs/*.mdx` — user guide, extension authoring, and runtime docs (Fumadocs source in `src/lib/source.ts`).
 - `src/lib/extensions.ts` + `src/app/api/v1/extensions/route.ts` — catalog/stats proxy with TTL cache.
 - `src/app/page.tsx` (home), `src/app/extensions/*`, `src/app/docs/*`, `sitemap.ts`, `robots.ts`.
 - Absences future work must not fabricate: no testimonials, no public customer logos, no pricing, no committed showcase GIFs, no tracked downloads.

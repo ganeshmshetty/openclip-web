@@ -1,0 +1,59 @@
+---
+title: Shell & Python Runtime
+description: Execute Zsh, Bash, Python, Ruby, or Node scripts with environment variables and structured JSON output.
+---
+
+Shell and script-file actions run standalone executables (`.sh`, `.zsh`, `.py`, `.rb`, `.node`) with the selected text piped to `stdin` and exposed via `OPENCLIP_*` environment variables.
+
+## Environment Variables
+
+| Variable | Value |
+| :--- | :--- |
+| `OPENCLIP_TEXT` | Full selected text |
+| `OPENCLIP_HTML` / `OPENCLIP_RTF` | Rich selection markup (when captured) |
+| `OPENCLIP_MATCHED` | Regex match (or full selection) |
+| `OPENCLIP_CAPTURE_N` | 1-based regex capture groups |
+| `OPENCLIP_BUNDLE_ID` | Bundle ID of the frontmost source app |
+| `OPENCLIP_ACTION_ID` | Action identifier |
+| `OPENCLIP_LOCALE` / `OPENCLIP_LANGUAGE` | macOS locale and UI language |
+| `OPENCLIP_TEXT_LANGUAGE` | Detected language of the selected text (when known) |
+| `OPENCLIP_OPTION_<IDENTIFIER>` | Resolved option value (hyphens converted to underscores) |
+
+## Output Modes
+
+### Plain Text (Default)
+
+Write transformed text to `stdout`. OpenClip delivers it according to the user's result-delivery preference (replace selection, copy, or show in result card). If stdout is an existing file path or `file://` URL and `replaceSelection` is `false`, OpenClip renders a native file preview card.
+
+### Structured JSON Output
+
+Emit a JSON object on `stdout` to trigger explicit effects:
+
+```json
+{
+  "type": "paste",
+  "value": "Transformed text"
+}
+```
+
+Supported `type` values: `paste`, `copy`, `pasteContent`, `copyContent`, `cut`, `openURL`, `keyPress`, `runShortcut`, `notify`, `shareService`, `sequence`, `toast`, `fail`, `configure`, `file`, `copyFile`, and `saveFile`.
+
+## Examples
+
+### Zsh
+
+```bash
+#!/bin/zsh
+echo "$OPENCLIP_TEXT" | tr '[:lower:]' '[:upper:]'
+```
+
+### Python
+
+```python
+#!/usr/bin/env python3
+import os, re, sys
+
+text = sys.stdin.read() or os.environ.get("OPENCLIP_TEXT", "")
+clean = re.sub(r'\[([^\]]+)\]\([^\)]+\)', r'\1', text)
+sys.stdout.write(clean)
+```

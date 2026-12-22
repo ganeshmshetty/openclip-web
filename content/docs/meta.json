@@ -1,0 +1,17 @@
+{
+  "title": "Documentation",
+  "pages": [
+    "---User Guide---",
+    "getting-started",
+    "preferences",
+    "app-rules",
+    "managing-extensions",
+    "---Building Extensions---",
+    "manifest-spec",
+    "javascript",
+    "shell",
+    "applescript",
+    "url-templates",
+    "snippets"
+  ]
+}

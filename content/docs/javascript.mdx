@@ -1,0 +1,84 @@
+---
+title: JavaScript Runtime
+description: Build fast sync and async OpenClip actions with JavaScriptCore, fetch(), pasteboard access, and file outputs.
+---
+
+JavaScript actions run in macOS JavaScriptCore off the main thread. Define an `action(selection, options)` (or `main(selection, options)`) entry function and interact with OpenClip through the global `openclip` object.
+
+## Basic Example
+
+```javascript
+function action(selection, options) {
+  const spaces = parseInt(options.indent || "2", 10);
+  try {
+    return JSON.stringify(JSON.parse(selection), null, spaces);
+  } catch (e) {
+    openclip.toast("Invalid JSON: " + e.message, "error");
+  }
+}
+```
+
+## The `openclip` Bridge
+
+### Input & Options
+
+- `openclip.input.text` — Full selected text.
+- `openclip.input.html` / `openclip.input.rtf` — Rich selection content when available (opt in with `"captureHtml": true` / `"captureRtf": true`).
+- `openclip.input.matchedText` & `openclip.input.captures` — Regex match and capture groups.
+- `openclip.input.app` — `{ bundleID, name }` of the source app.
+- `openclip.input.isSecondaryClick` — `true` on right-click or `⇧-click`.
+- `openclip.input.detected` — Frozen arrays (`urls`, `emails`, `dates`, `paths`, `phones`, `addresses`) when `requirements.content` is declared.
+- `openclip.options` / `openclip.option(id)` — Read-only resolved option values.
+- `openclip.locale`, `openclip.language`, `openclip.textLanguage`, `openclip.t(key, vars)`, `openclip.i18n(dict)`.
+
+### Pasteboard (`openclip.pasteboard`)
+
+Read or update the system clipboard:
+
+- `text`, `html`, `rtf`, `content` — Getters return a snapshot; setters emit copy effects.
+- `hasContent`, `hasHtml`, `hasRtf`, `types` — Availability flags and UTI list.
+- Concealed password-manager pasteboard items are automatically redacted (`hasContent === false`).
+
+### Effects
+
+Effects execute in the order called:
+
+- `openclip.paste(text)` / `openclip.copy(text)` / `openclip.cut(text)`
+- `openclip.pasteContent({ text, html, rtf })` / `openclip.copyContent({ text, html, rtf })`
+- `openclip.openURL(url)` — Opens HTTP/HTTPS links in the source browser (falls back to default). Ignores `file:`, `javascript:`, `data:`, `blob:`, and `about:`.
+- `openclip.keyPress(key, modifiers)` — e.g. `openclip.keyPress("a", ["command"])`.
+- `openclip.runShortcut(name)` — Runs a macOS Shortcut.
+- `openclip.notify(title, body)` / `openclip.toast(message, style?, { keepVisible? })`
+- `openclip.requireConfiguration({ reason, missing })` — Prompts the user to configure missing options.
+- `openclip.file({ path, data, filename, mimeType, action })`, `openclip.copyFile(path)`, `openclip.saveFile(path)`.
+
+## Async Mode & `fetch()`
+
+Set `"async": true` in your action manifest to return a `Promise` and use the built-in `fetch(url, options)` polyfill:
+
+```javascript
+async function action(selection) {
+  const res = await openclip.fetch("https://api.example.com/transform", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: selection }),
+  });
+  const data = await res.json();
+  return data.result;
+}
+```
+
+Users can cancel in-flight async actions at any time by clicking the loading toast.
+
+## Secondary Click Handling
+
+```javascript
+function action(selection) {
+  const out = selection.toUpperCase();
+  if (openclip.input.isSecondaryClick) {
+    openclip.copy(out);
+  } else {
+    openclip.paste(out);
+  }
+}
+```

@@ -1,0 +1,25 @@
+---
+title: App Rules
+description: Exclude specific apps or customize how OpenClip behaves per application.
+---
+
+App Rules let you control where OpenClip activates and how it captures text in specific macOS applications.
+
+## Excluding Apps
+
+Some applications — such as password managers, drawing tools, or full-screen games — work better with the automatic popup disabled.
+
+1. Open **Preferences → App Rules**.
+2. Click **+** and choose the application (or select from currently running apps).
+3. Set its rule to **Disabled** (or **Hotkey Only** if you still want manual `⌥⌘C` access).
+
+## Per-App Behavior
+
+For apps with non-standard text views (such as Electron apps, terminals, or remote desktop viewers), App Rules let you:
+
+- **Disable automatic popup on drag** while keeping hotkey invocation active.
+- **Override selection strategy** if an app does not expose standard macOS Accessibility text attributes.
+
+## Privacy & Password Managers
+
+OpenClip respects concealed pasteboard types (such as `org.nspasteboard.ConcealedType` and 1Password markers). Concealed clipboard data is never exposed to JavaScript extensions via `openclip.pasteboard` and is never written to logs.
