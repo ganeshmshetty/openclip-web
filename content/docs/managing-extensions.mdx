@@ -1,0 +1,42 @@
+---
+title: Managing Extensions
+description: Install extensions from the Extension Store, load local .openclipext packages, and configure options.
+---
+
+OpenClip extensions add custom actions powered by JavaScript, Shell/Python scripts, AppleScript, or URL templates.
+
+## Installing from the Extension Store
+
+1. Open **Preferences → Extension Store** (or browse online at [getopenclip.app/extensions](/extensions)).
+2. Click **Install** on any extension. On the web, clicking Install opens an `openclip://install?...` deep link directly in OpenClip.
+3. Review the requested permissions and confirm.
+
+## Installing Local Extensions
+
+Extensions live in:
+
+```text
+~/.openclip/extensions/
+```
+
+You can install a local extension in two ways:
+
+- **Double-click** any `.openclipext` package in Finder to open and install it with OpenClip.
+- **Copy a folder** containing an `openclip.json` manifest into `~/.openclip/extensions/`. OpenClip watches the directory and hot-reloads changes automatically within ~2 seconds.
+
+## Configuring Options & Secrets
+
+Extensions can declare user-configurable options (text fields, toggles, dropdowns, and secret API keys) in their manifest.
+
+- Open **Preferences → Extensions** and select an extension to edit its options.
+- Standard options are saved in OpenClip's typed settings store.
+- Secret options (`"type": "secret"`) are stored separately in `~/.openclip/secrets.json` with `0600` file permissions.
+
+## Creating Your Own Extension
+
+Ready to build an action? Start with the [Manifest Spec](/docs/manifest-spec) or pick a runtime:
+
+- [JavaScript Runtime](/docs/javascript)
+- [Shell & Python Runtime](/docs/shell)
+- [AppleScript Runtime](/docs/applescript)
+- [URL Templates](/docs/url-templates)

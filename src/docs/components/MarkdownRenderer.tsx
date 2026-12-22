@@ -23,19 +23,11 @@ const DOC_LINK_MAP: Record<string, string> = {
   'app-rules.md': '/docs/app-rules',
   'managing-extensions.md': '/docs/managing-extensions',
   'agents.md': '/docs/manifest-spec',
-  'package-format.md': '/docs/package-format',
   'snippets.md': '/docs/snippets',
-  'extensions-modules.md': '/docs/extensions-modules',
   'javascript.md': '/docs/javascript',
   'applescript.md': '/docs/applescript',
   'url-templates.md': '/docs/url-templates',
-  'zsh-python.md': '/docs/zsh-python',
-  'action-coordinator.md': '/docs/action-coordinator',
-  'popup-window.md': '/docs/popup-window',
-  'text-selection.md': '/docs/text-selection',
-  'logging.md': '/docs/logging',
-  'directory-structure.md': '/docs/directory-structure',
-  'known-debt.md': '/docs/known-debt',
+  'zsh-python.md': '/docs/shell',
 };
 
 function slugify(text: string): string {
@@ -47,8 +39,7 @@ function slugify(text: string): string {
     .trim();
 }
 
-/// Plain text of a heading, with inline `code` and [links](…) unwrapped so the
-/// anchor id matches what scripts/sync-docs.ts computes for the TOC.
+/// Plain text of a heading, with inline `code` and [links](…) unwrapped.
 function headingText(token: Tokens.Heading): string {
   return token.text.replace(/`([^`]+)`/g, '$1').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').trim();
 }
@@ -78,19 +69,6 @@ function rewriteLink(href: string): { href: string; isExternal: boolean } {
   // Split link and anchor hash
   const [basePath, hash] = href.split('#');
   const filename = basePath.split('/').pop()?.toLowerCase() || '';
-
-  // Handle overview.md collision
-  if (filename === 'overview.md') {
-    if (basePath.includes('architecture')) {
-      return { href: `/docs/architecture-overview${hash ? `#${hash}` : ''}`, isExternal: false };
-    }
-    return { href: `/docs/extension-overview${hash ? `#${hash}` : ''}`, isExternal: false };
-  }
-
-  // Handle extensions.md collision
-  if (filename === 'extensions.md') {
-    return { href: `/docs/extensions-architecture${hash ? `#${hash}` : ''}`, isExternal: false };
-  }
 
   if (DOC_LINK_MAP[filename]) {
     return { href: `${DOC_LINK_MAP[filename]}${hash ? `#${hash}` : ''}`, isExternal: false };
@@ -233,8 +211,7 @@ export function MarkdownRenderer({ content, className = '', diagrams }: Markdown
     return tokens;
   }, [tokens]);
 
-  // Heading ids must match scripts/sync-docs.ts (same slugify plus duplicate
-  // suffixing) so the "On this page" TOC anchors land on the right heading.
+  // Duplicate headings get a numeric suffix so every in-page anchor is unique.
   const headingIds = React.useMemo(() => {
     const seen = new Set<string>();
     const map = new Map<Token, string>();

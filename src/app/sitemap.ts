@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-import { allDocs } from '@/docs/registry';
+import { source } from '@/lib/source';
 import { getCatalog } from '@/lib/extensions';
 import { siteUrl } from '@/lib/site';
 
@@ -59,11 +59,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   ];
 
-  const docRoutes: MetadataRoute.Sitemap = allDocs.map((doc) => ({
-    url: `${siteUrl}/docs/${doc.slug}`,
+  const docRoutes: MetadataRoute.Sitemap = source.getPages().map((page) => ({
+    url: `${siteUrl}${page.url}`,
     lastModified: baseDate,
     changeFrequency: 'weekly',
-    priority: doc.slug === 'getting-started' ? 0.8 : 0.7,
+    priority: page.url === '/docs/getting-started' ? 0.8 : 0.7,
   }));
 
   let extensionRoutes: MetadataRoute.Sitemap = [];

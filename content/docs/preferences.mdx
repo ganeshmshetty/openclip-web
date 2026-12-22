@@ -1,0 +1,40 @@
+---
+title: Preferences
+description: Configure popup triggers, appearance, result delivery, AI providers, and keyboard shortcuts.
+---
+
+Open Preferences from the OpenClip menu bar icon or press `⌘,` when any OpenClip window is focused.
+
+## General & Triggers
+
+- **Launch at Login**: Start OpenClip automatically when you log in to macOS.
+- **Selection Triggers**: Control whether the popup appears on mouse drag selection, double-click, keyboard selection, or only on demand via hotkey.
+- **Automatic Updates**: Powered by Sparkle. Switch between Stable and Beta update channels under **About**.
+
+## Appearance & Popup
+
+- **Themes**: Pick from built-in light, dark, and translucent macOS themes, or follow system appearance.
+- **Action Order & Groups**: Reorder actions, toggle visibility, or organize related actions into custom action groups.
+- **Inline Results & Cards**: Actions that return previews, markdown, or generated files render inside a native result card without leaving your active app.
+
+## Result Delivery
+
+For actions that return transformed text, you can configure how primary and secondary clicks behave:
+
+- **Replace Selection (Paste)**: Pastes the result directly over your highlighted text (falling back to Copy if the target field is read-only).
+- **Copy to Clipboard**: Copies the output and shows a confirmation toast.
+- **Show in Result Card**: Previews the output inline so you can inspect, copy, or insert it manually.
+
+## AI Providers
+
+OpenClip supports local and cloud AI models for text transformations and custom prompts:
+
+- **Apple Intelligence**: Uses on-device Foundation Models on supported Macs with zero configuration.
+- **Ollama**: Connect to local models running on `http://localhost:11434`.
+- **Cloud APIs**: Bring your own OpenAI, Anthropic, or compatible API keys. Keys are stored in `~/.openclip/secrets.json` with `0600` POSIX permissions — never in plain preferences.
+- **CLI Providers**: Route AI prompts through local command-line tools when preferred.
+
+## Keyboard Shortcuts
+
+- **Show Popup / Search Palette (`⌥⌘C`)**: Summon the popup or search palette from anywhere.
+- **Capture Text (OCR)**: Trigger screen-region text recognition to run OpenClip actions on text inside images or non-selectable UI.
