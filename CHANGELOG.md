@@ -4,6 +4,178 @@ All notable user-facing changes to OpenClip.
 
 ---
 
+## v1.13.0 - 2026-12-21
+
+OpenClip 1.13 adds swipe paging for the popup bar, complete localization in 19 languages, extension-level locale catalogs, and a dedicated Extension Updates popover. Selection handling now targets AX-focused non-activating panels, recognizes Cra Browser and the Codex desktop app, and runs through a locally vendored OpenSelection package with a tighter SDK boundary.
+
+### Popup & Settings
+- Swipe horizontally with two fingers over the main popup bar or group sub-bar to step one page per gesture; horizontal scrolling no longer dismisses the popup, while vertical scrolling still does.
+- Keyboard navigation recovers off-Space action bars, delays Command shortcut hints so double-tap does not flash digits, and lets Escape exit inline word completions.
+- Result card and command palette footer buttons are now capsule-shaped.
+- Loading toasts and in-bar AI indicators honor Reduce Motion with static indicators instead of spinning or pulsing.
+- Store and Actions pages gain an Extension Updates popover with per-extension **Update** buttons and an **Update All** action.
+
+### Localization & Extensions
+- OpenClip is now localized in 19 languages: Czech, Danish, German, Spanish, French, Italian, Japanese, Korean, Dutch, Polish, Brazilian Portuguese, Romanian, Russian, Slovak, Swedish, Turkish, Ukrainian, Simplified Chinese, and Traditional Chinese, including permission prompts.
+- Extensions can ship per-language `locales/<bcp47>.json` catalogs for manifest strings, option choices, and scripts via `%key%` tokens and `openclip.t`.
+- Extension icon updates now appear immediately after install or hot reload.
+- Extension manifest validation, install/uninstall lifecycle, archive staging, symlink checks, and URL/JS handling were hardened.
+
+### Selection & Actions
+- Selections in AX-focused non-activating panels now target the focused panel instead of the underlying app.
+- ChatGPT desktop's Codex/Electron build is classified correctly for selection capture and explicit copy.
+- Cra Browser is recognized as a browser and opens new tabs through its AppleScript dictionary.
+- Raster-image and RTFD selections are read more reliably while slow pasteboard types stay gated.
+- Selection capture and replacement were migrated to a locally vendored OpenSelection package with a tightened public SDK surface.
+
+### AI
+- Anthropic streaming errors are now surfaced as an error card or toast instead of returning a partial answer.
+- Refreshing local model lists keeps the selected model; a saved model omitted by the server stays selectable with a warning.
+- CLI output no longer loses text when multibyte UTF-8 characters span pipe reads.
+
+### Contributors
+- **Giovanni (@Iconprojet)** — Italian translation contribution.
+- **Mehdi Fanai (@mehdifanai)** — Anthropic streaming errors, local model discovery, CLI UTF-8 handling, and Reduce Motion loading indicators (#335, #337, #338, #340).
+- **Hang (@bebound)** — fixing the extension documentation link (#331).
+
+---
+
+## v1.12.0 - 2026-12-09
+
+OpenClip 1.12 focuses on the popup: a new default Frosted theme, native Liquid Glass on macOS 26, keyboard navigation, a two-card command palette, and a refreshed onboarding flow. Extensions gain icon/title display modes and safer trust handling, and AI presets move off retired models.
+
+### Popup & Appearance
+- Frosted is now the default popup theme on every macOS version; native Liquid Glass (`NSGlassEffectView`) returns as the opt-in **Glass** theme on macOS 26, with legibility fixes for key-window and Clear/Tinted modes.
+- The appearance swatch uses a procedural Blue Distortion backdrop instead of reading the desktop wallpaper, and Classic/Frosted surfaces share the glass border.
+- Result card and command palette scrolling use a gradual vertical edge dissolve instead of the macOS 26 blur shelf.
+- **Popup Scale** now also scales the command palette and result card, and the smallest scale levels are raised.
+
+### Keyboard & Command Palette
+- Double-tap a configured modifier (⌥ Option, ⌘ Command, ⌃ Control, or ⇧ Shift) to summon and keyboard-focus the bar; arrows, Tab, Return, and Escape navigate it.
+- `⌘1…⌘9` executes bar and sub-bar actions; hints stay hidden until Command is held, and pages and sub-bars follow focus.
+- The command palette is now a detached search pill plus a results card, with `⌘1…⌘9` hints shown only while Command is held.
+- Fixed focus, tooltips, and sub-bar sync across page changes, and double-tap triggers no longer cancel their own synthetic copy keystroke.
+
+### Updates, Rules & Settings
+- Scheduled update checks no longer open Sparkle automatically; About exposes **Automatically Check for Updates**, and installs that had notifications off stop checking.
+- Added a global **Browser** preference (Auto, System Default, or a specific browser/link router) for `http`/`https` links.
+- Website rules gain **Hotkey Only** alongside **Disabled**, per site or section; explicit triggers keep working where automatic popups are suppressed.
+
+### Extensions
+- Package, group, and action manifests can set **Show as** icon, title, or both, with per-action overrides in Preferences.
+- Install, reinstall, and update gating is stricter: store installs confirm first, stale disabled/trust records are cleared on reinstall, and revoked extensions stay revoked across updates.
+- Fingerprint-scheme upgrades now re-record unchanged trusted packages instead of reporting them as modified (#328).
+
+### Onboarding & Selection
+- Onboarding has an animated Welcome hero, a real-cursor Try It sandbox, and a completion card.
+- Selection monitoring gates cheap checks before system probes, cutting main-thread work on every click.
+- Clicking a floating toast copies its message.
+
+### AI & CLI
+- OpenAI `gpt-5` family presets move to their replacements before the December 11 shutdown; retired Groq, DeepSeek, and Together models are updated, and unlisted preset models warn before a live fetch.
+- Plain-text CLI output preserves blank lines, so OpenCode and other presets keep paragraph structure.
+
+### Contributors
+- **@romaaurora787** — retargeting retired OpenAI model presets and the unlisted-model warning (#316).
+
+---
+
+## v1.11.0 - 2026-11-30
+
+OpenClip 1.11 adds per-website and per-section disabling rules, a dark app icon variant, native system-selection OCR, and macOS 27 compatibility, alongside selection, popup, AI settings, and security fixes.
+
+### Website Rules
+- Disable OpenClip by website host or path section (including wildcards and ports) from the menu bar's **Disable on &lt;Site&gt;** / **Disable on &lt;Page&gt;** items or **Settings > App Rules**.
+- Hotkey triggers continue to work on blocked websites while automatic popup triggers stay suppressed.
+
+### Selection, OCR & Actions
+- Capture Text (OCR) now uses macOS's native system selection UI, pre-warms Vision off the main actor, and drops the redundant OCR success toast.
+- Non-I-beam web selections, drags whose line box sits just outside the gesture, and text replacement in keyboard-copy editors are handled reliably.
+- Browser document URL and OCR region selection run off the main actor; cancelled presses and pasteboard read denials are respected without triggering spurious pasteboard reads or copies.
+- Action eligibility no longer promotes destination-only gates (such as `requiresPasteTarget`) into contextual suggestions.
+- Firefox private-window searches open reliably through LaunchServices.
+
+### Popup, Settings & Appearance
+- Added a dark app icon variant and the missing 3x menu bar icon rendition.
+- Reorganized Settings: contextual controls and Suggested Actions live in the Actions toolbar (splitting Actions by contextual eligibility), Suggestions moved back to Customize, and the command palette icon toggle moved to App.
+- Improved popup card anchoring, hover pill label centering, cursor handback when the bar appears under the pointer, Space recovery, and neighbor hover dwell before dismissing group sub-bars.
+- Settings search and save feedback now work reliably across all translations.
+
+### AI & CLI Providers
+- Custom API endpoints are stored per cloud provider, and switching providers no longer clears cached models or triggers a redundant fetch.
+- Improved Antigravity CLI login/auth path resolution, Codex detection and config parsing, and `mise`/`asdf` shim support.
+
+### Extensions & Security
+- Hardened extension source allowlists, 2-hop GitHub release asset redirects, and runtime execution bounds.
+
+### macOS 27 & Fixes
+- Updated menu item image visibility, privacy pane naming (`Device Control and Data Access`), and window/Quick Look focus handling for macOS 27.
+- Improved overlay window hit-testing and AX self-hit avoidance across Spaces.
+- Updated `OpenSelection` to `2.16.9`.
+
+### Contributors
+- **@awwcmon** (`@qing`) — Antigravity CLI login/auth path resolution, `mise`/`asdf` shim support, and Codex config parsing (#258, #279).
+- **@md786-dotcom** — resetting ad-hoc Accessibility grants on dev build changes and surfacing reset failures (#285).
+
+---
+
+## v1.10.0 - 2026-11-15
+
+OpenClip 1.10 adds five more AI providers, Markdown answers in the result card, typed inline results and visibility predicates for extensions, and a one-time support window. Paste and cut now check that the target accepts text, and OpenClip starts disabled in VMs, remote desktops, emulators, and canvas-first apps.
+
+### AI
+- Mistral, xAI, Cerebras, Together AI, and Fireworks join the cloud providers. Settings and the per-action model picker get a search field.
+- CLI presets are current: standalone Copilot, Gemini CLI, and Cursor Agent. The selected CLI shows **Ready** with its version, **Sign in needed**, or **Not installed**, with a copyable install or sign-in command. Model lists come from the CLI when it exposes them.
+- AI answer cards render Markdown once the answer settles; Copy, Paste, and drag still use the original Markdown source.
+- AI prompts keep replacement tasks plain and let explanatory answers use Markdown that fits the card. Remote images are not loaded into cards.
+
+### Extensions
+- Typed inline results: synchronous inline actions can return text or a canonical color. Colors render as a swatch card with Copy (hex) and Save.
+- `displayOnly` rows stay visible and searchable but never execute, deliver, or bind to a hotkey.
+- Text results can declare `presentation`: `plain`, `markdown`, `code`, or `diff`, at package, action, or result level.
+- `requirements.predicate` adds a package-local JavaScript visibility check. `contextual` overrides automatic contextual promotion.
+- Selected-text language is available to shell, custom, and JavaScript actions as `OPENCLIP_TEXT_LANGUAGE` and `openclip.textLanguage`.
+- Typed inline values, colors, and `displayOnly` require `minOpenClipVersion: "1.10.0"` in the manifest.
+
+### Selection & Actions
+- Cut requires a confirmed editable selection. Read-only text no longer offers it.
+- Text paste checks that the target accepts text insertion; if it does not, the result is copied instead. File and image payloads still use the app's Paste command, and `denyPaste` rules force text to copy.
+- Automatic copy waits for an I-beam text cue, so a drag or double-click on a scrollbar, image, video, or window chrome no longer sends a stray ⌘C.
+- ChatGPT desktop selections show the popup again, including the renamed Codex/Electron build.
+- A stale system screenshot overlay no longer blocks copy for the rest of the session.
+- Double-click selections show the popup without waiting out a possible third click.
+- Smart Cut keeps macOS's space handling.
+- Pages now reads selections through keyboard copy, avoiding its AX text engine.
+- Define shows dictionary definitions with readable structure instead of one flat block.
+- Formatting shortcuts that use punctuation, such as Strikethrough's ⌘⇧- and ⌘⌃-, are now delivered.
+- Word Completion can suggest only for misspelled words and can appear as a contextual action instead of the inline row.
+
+### App Rules & Support
+- VMs and remote desktop clients are disabled by default: Parallels, VMware, UTM, VirtualBox, Microsoft Remote Desktop, Citrix, Amazon WorkSpaces, Screen Sharing, Remote Desktop, Screens, TeamViewer, AnyDesk, Parsec, Jump Desktop, RealVNC, NoMachine, Splashtop, and LogMeIn.
+- Emulators and canvas-first apps are also disabled: iOS Simulator, Android emulators, Unity, Blizzard games, CrossOver, Adobe apps, Pixelmator, and a few others.
+- Re-enable any of them from the menu bar's **Disable in &lt;App&gt;** item or the App Rules page. The menu item is a top-level permanent switch; the timed Pause menu holds only the temporary options.
+- The App Rules switch reflects the effective policy, so a default-blocked app cannot look enabled.
+- OpenClip asks for support once. A small window appears a week after onboarding with **Star on GitHub**, **Support OpenClip**, and a quiet Close. Established installs already past that week see it on their first launch after updating. The ask is consumed when the window appears, so quitting with it open does not bring it back.
+
+### Fixes & Stability
+- The result card takes focus when it opens, and whitespace-only diffs stay hidden.
+- Firefox private-window searches open in a private window.
+- The Settings window is built per open, so a restored window cannot appear on the wrong Space.
+- The app icon is padded to the standard macOS icon grid.
+- The palette's search header shows its drag affordance.
+- Uninstalling an extension clears its sub-action options and secrets.
+- Smaller app and DMG: symbols stripped, no coverage instrumentation, and linker optimizations enabled.
+
+### Notes for extension authors
+- Declare `minOpenClipVersion: "1.10.0"` for typed inline values, `color`, `displayOnly`, predicates, or result presentation formats. Older OpenClip versions ignore unknown keys, but the new types need 1.10.0.
+
+### Contributors
+- **moonopposite (@moonopposite)** — first contribution: Markdown rendering in AI answer cards.
+- **Yuqi Xiong (@Mr-xiongyq)** — first contribution: clearing extension sub-action options and secrets on uninstall.
+- **dvartbox (@dvartbox)** — ChatGPT desktop selection fixes and the copy-only selection fallback.
+
+---
+
 ## v1.9.2 - 2026-10-30
 
 ### Improvements

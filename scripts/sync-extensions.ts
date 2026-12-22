@@ -42,9 +42,30 @@ export interface SyncedExtensionData {
   subActions: SyncedSubAction[];
 }
 
-function resolveText(val: any): string {
+function loadEnglishLocale(dirPath: string): Record<string, string> | undefined {
+  const enPath = join(dirPath, 'locales', 'en.json');
+  if (!existsSync(enPath)) return undefined;
+  try {
+    const parsed = JSON.parse(readFileSync(enPath, 'utf-8'));
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, string>;
+    }
+  } catch {}
+  return undefined;
+}
+
+function resolveText(val: any, enLocale?: Record<string, string>): string {
   if (!val) return '';
-  if (typeof val === 'string') return val.trim();
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (enLocale && trimmed.length >= 3 && trimmed.startsWith('%') && trimmed.endsWith('%')) {
+      const key = trimmed.slice(1, -1);
+      if (typeof enLocale[key] === 'string' && enLocale[key].trim()) {
+        return enLocale[key].trim();
+      }
+    }
+    return trimmed;
+  }
   if (typeof val === 'object') {
     if (typeof val.en === 'string' && val.en.trim()) return val.en.trim();
     for (const k of Object.keys(val)) {
@@ -271,13 +292,14 @@ export function syncExtensions() {
           continue;
         }
 
+        const enLocale = loadEnglishLocale(dirPath);
         const name =
-          resolveText(manifest.name) ||
-          resolveText(manifest.action?.title) ||
-          resolveText(manifest.actions?.[0]?.title) ||
+          resolveText(manifest.name, enLocale) ||
+          resolveText(manifest.action?.title, enLocale) ||
+          resolveText(manifest.actions?.[0]?.title, enLocale) ||
           dirName.replace(/\.openclipext$/, '');
 
-        const description = resolveText(manifest.description);
+        const description = resolveText(manifest.description, enLocale);
         const author = manifest.author || 'OpenClip Team';
         const version = manifest.version || '1.0.0';
         const minOpenClipVersion = manifest.minOpenClipVersion || '1.0.0';
@@ -285,11 +307,13 @@ export function syncExtensions() {
         const options: SyncedOption[] = Array.isArray(manifest.options)
           ? manifest.options.map((o: any) => ({
               identifier: o.identifier,
-              label: resolveText(o.label) || o.identifier,
+              label: resolveText(o.label, enLocale) || o.identifier,
               type: o.type || 'string',
               default: o.default,
-              values: Array.isArray(o.values) ? o.values : undefined,
-              description: resolveText(o.description),
+              values: Array.isArray(o.choices)
+                ? o.choices.map((c: any) => resolveText(c?.label, enLocale) || String(c?.value ?? ''))
+                : (Array.isArray(o.values) ? o.values : undefined),
+              description: resolveText(o.description, enLocale),
             }))
           : [];
 
@@ -301,7 +325,7 @@ export function syncExtensions() {
           for (const sa of manifest.action.subActions) {
             subActions.push({
               id: sa.id,
-              title: resolveText(sa.title) || sa.id || 'Action',
+              title: resolveText(sa.title, enLocale) || sa.id || 'Action',
               type: sa.type || 'shell',
               icon: sa.icon,
             });
@@ -310,7 +334,7 @@ export function syncExtensions() {
           for (const sa of manifest.actions) {
             subActions.push({
               id: sa.identifier || sa.id,
-              title: resolveText(sa.title) || sa.identifier || 'Action',
+              title: resolveText(sa.title, enLocale) || sa.identifier || 'Action',
               type: sa.type || 'action',
               icon: sa.icon,
             });
