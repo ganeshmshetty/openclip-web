@@ -1,0 +1,137 @@
+---
+title: Localizing Extensions
+description: Translate extension names, descriptions, options, and scripts with external locale catalogs or inline dictionaries.
+---
+
+OpenClip extensions can localize user-facing text into different languages. The active language comes from the app's UI language (`Bundle.main.preferredLocalizations`, falling back to `Locale.preferredLanguages`).
+
+There are two localization styles: external locale catalogs (recommended for catalog and multi-language extensions) and inline dictionaries (lightweight option for tiny single-file extensions).
+
+## External Locale Catalogs
+
+Place flat JSON dictionaries in a `locales/` folder next to `openclip.json`, named with BCP 47 tags such as `locales/en.json` and `locales/zh-Hans.json`:
+
+```text
+MyExtension.openclipext/
+  openclip.json
+  locales/
+    en.json
+    zh-Hans.json
+    zh-Hant.json
+    fr.json
+    ja.json
+```
+
+Reference catalog keys in manifest strings with `%key%` tokens:
+
+```json
+{
+  "identifier": "com.example.counter",
+  "name": "%name%",
+  "description": "%description%",
+  "minOpenClipVersion": "1.13.0",
+  "actions": [
+    {
+      "id": "count",
+      "title": "%action.title%",
+      "type": "javascript",
+      "script": "main.js"
+    }
+  ]
+}
+```
+
+```json
+{
+  "name": "Word Counter",
+  "description": "Counts words and characters",
+  "action.title": "Count Words",
+  "msg.count": "{count} words"
+}
+```
+
+- Keep locale files flat key-value maps of strings.
+- Leave brand names that never change across languages as plain strings in `openclip.json` instead of duplicating them in every locale file.
+- `%key%` tokens work in localizable manifest fields such as `name`, `description`, action titles, option labels, and choice labels.
+- External catalogs, `%key%` tokens, `openclip.t()`, and option `choices` require `"minOpenClipVersion": "1.13.0"`.
+
+In JavaScript, read from the same catalogs with `openclip.t(key, vars?)`, which interpolates `{var}` placeholders:
+
+```javascript
+const count = openclip.input.text.trim().split(/\s+/).filter(Boolean).length;
+openclip.toast(openclip.t("msg.count", { count: String(count) }));
+```
+
+## Inline Localized Dictionaries
+
+For small extensions, any localizable manifest field can accept an inline dictionary instead of a plain string. This includes `name`, `description`, `title`, `loadingMessage`, `toast.message`, `secondaryToast.message`, `secondary.message`, `options[].label`, and `options[].choices[].label`.
+
+```json
+{
+  "title": {
+    "en": "Count Words",
+    "zh-Hans": "统计字数",
+    "fr": "Compter les mots",
+    "ja": "単語数をカウント"
+  }
+}
+```
+
+Inline dictionaries require `"minOpenClipVersion": "1.1.0"`.
+
+## Localized Option Choices
+
+For `type: "multiple"` options, use `choices` instead of plain `values` when picker labels need localization:
+
+```json
+{
+  "identifier": "when",
+  "label": "%option.when.label%",
+  "type": "multiple",
+  "default": "today",
+  "choices": [
+    { "value": "inbox", "label": "%option.when.inbox%" },
+    { "value": "today", "label": "%option.when.today%" }
+  ]
+}
+```
+
+`value` stays stable and is what the script receives; `label` is what the user sees. Legacy `"values": ["inbox", "today"]` remains supported for backward compatibility.
+
+## Resolution Order & Fallback
+
+When OpenClip resolves a localized value:
+
+1. **Script-specific match**: matches script and language tag (for example `"zh-Hans"` vs `"zh-Hant"`). Region codes such as `"zh-CN"` / `"zh-SG"` alias to `"zh-Hans"`, and `"zh-TW"` / `"zh-HK"` / `"zh-MO"` alias to `"zh-Hant"`.
+2. **Exact locale tag**: matches the exact identifier (for example `"fr-FR"` or `"en-US"`).
+3. **Normalized case/delimiter match**: case- and dash/underscore-insensitive match.
+4. **Primary language tag**: matches `"fr"`, `"ja"`, `"en"`, and so on.
+5. **English fallback**: uses `"en"`, `"en-US"`, or `"en_US"`.
+6. **Default fallback**: uses `"default"` or the alphabetically first declared key.
+
+## Runtime APIs
+
+### JavaScript
+
+- `openclip.t(key, vars?)` — looks up `key` in the extension's `locales/<bcp47>.json` and interpolates `{var}` placeholders.
+- `openclip.i18n(dictionary)` — resolves an inline language-tag dictionary with the same host matcher.
+- `openclip.locale` — active app UI locale identifier (for example `"zh_Hans"`, `"en_US"`, `"fr_FR"`).
+- `openclip.language` — active language/script tag (for example `"zh-Hans"`, `"en"`, `"fr"`).
+- `openclip.textLanguage` — detected language of the selected text, when known.
+
+### Shell & AppleScript
+
+- `$OPENCLIP_LOCALE` — active app UI locale identifier.
+- `$OPENCLIP_LANGUAGE` — active app UI language/script tag.
+
+```bash
+case "$OPENCLIP_LANGUAGE" in
+  zh-Hans) message="已复制" ;;
+  fr) message="Copié" ;;
+  *) message="Copied" ;;
+esac
+```
+
+## Extension Store Metadata
+
+The extension catalog build (`scripts/sync-extensions.ts`) resolves `%key%` tokens in manifest text using `locales/en.json` so store cards show readable English text. The app resolves the same tokens against the user's active language at runtime, so include `locales/en.json` with every key referenced from `openclip.json`.

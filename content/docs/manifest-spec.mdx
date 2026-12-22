@@ -60,6 +60,7 @@ Declare user-configurable settings at the manifest or action level:
 - **JavaScript** receives options via `openclip.options` and `openclip.option(id)`.
 - **Shell / Python** receives options as `OPENCLIP_OPTION_<UPPER_SNAKE_IDENTIFIER>` environment variables (for example, `api-key` → `OPENCLIP_OPTION_API_KEY`).
 - **`"type": "secret"`** stores values in `~/.openclip/secrets.json` (`0600` permissions) instead of standard preferences.
+- For `type: "multiple"`, use `choices` with `{ "value", "label" }` entries when picker labels need localization; legacy `values` remains supported. See [Localizing Extensions](/docs/localization).
 
 ## Content Requirements & Regex Gating
 
@@ -81,4 +82,4 @@ Actions that need HTML or RTF from the source app can opt in with `"captureHtml"
 
 ## Localization
 
-Place flat JSON dictionaries under `locales/<bcp47>.json` (for example `locales/en.json`, `locales/zh-Hans.json`). Reference keys as `%key%` in manifest strings (`name`, `description`, `title`, `label`) or call `openclip.t("key", vars)` in JavaScript.
+Extensions can localize manifest text with external `locales/<bcp47>.json` files and `%key%` tokens, or with inline dictionaries for small extensions. See [Localizing Extensions](/docs/localization) for both styles, localized option `choices`, runtime APIs, fallback order, and version requirements.

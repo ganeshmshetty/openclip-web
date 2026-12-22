@@ -29,7 +29,22 @@ function action(selection, options) {
 - `openclip.input.isSecondaryClick` — `true` on right-click or `⇧-click`.
 - `openclip.input.detected` — Frozen arrays (`urls`, `emails`, `dates`, `paths`, `phones`, `addresses`) when `requirements.content` is declared.
 - `openclip.options` / `openclip.option(id)` — Read-only resolved option values.
-- `openclip.locale`, `openclip.language`, `openclip.textLanguage`, `openclip.t(key, vars)`, `openclip.i18n(dict)`.
+- `openclip.textLanguage` — Detected language of the selected text, when known.
+
+## Localization
+
+Manifest tokens and JavaScript share the extension's `locales/<bcp47>.json` catalogs. Use `openclip.t(key, vars?)` to read catalog keys with `{var}` interpolation:
+
+```javascript
+const count = openclip.input.text.trim().split(/\s+/).filter(Boolean).length;
+openclip.toast(openclip.t("msg.count", { count: String(count) }));
+```
+
+- `openclip.t(key, vars?)` — Look up a key from the extension's locale catalogs.
+- `openclip.i18n(dict)` — Resolve an inline language-tag dictionary.
+- `openclip.locale` / `openclip.language` — Active UI locale identifier and language/script tag.
+
+See [Localizing Extensions](/docs/localization) for catalog layout, manifest `%key%` tokens, inline dictionaries, and version requirements.
 
 ### Pasteboard (`openclip.pasteboard`)
 

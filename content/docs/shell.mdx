@@ -19,6 +19,10 @@ Shell and script-file actions run standalone executables (`.sh`, `.zsh`, `.py`, 
 | `OPENCLIP_TEXT_LANGUAGE` | Detected language of the selected text (when known) |
 | `OPENCLIP_OPTION_<IDENTIFIER>` | Resolved option value (hyphens converted to underscores) |
 
+## Localization
+
+Shell and Python scripts receive `OPENCLIP_LOCALE` and `OPENCLIP_LANGUAGE` for the active UI language. Use them to choose messages, or localize manifest text with `locales/<bcp47>.json` catalogs and `%key%` tokens. See [Localizing Extensions](/docs/localization).
+
 ## Output Modes
 
 ### Plain Text (Default)
