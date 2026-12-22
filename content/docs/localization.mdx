@@ -7,6 +7,14 @@ OpenClip extensions can localize user-facing text into different languages. The 
 
 There are two localization styles: external locale catalogs (recommended for catalog and multi-language extensions) and inline dictionaries (lightweight option for tiny single-file extensions).
 
+## Supported Locales
+
+OpenClip and the extension catalog share one supported-language roster:
+
+`en`, `de`, `es`, `fr`, `ja`, `ko`, `nl`, `pt-BR`, `zh-Hans`, `zh-Hant`
+
+Extension packages using external locale catalogs must include one `locales/<bcp47>.json` file for every language in that roster. Adding a new language is a coordinated change to the app and extension catalog; other system languages fall back to English.
+
 ## External Locale Catalogs
 
 Place flat JSON dictionaries in a `locales/` folder next to `openclip.json`, named with BCP 47 tags such as `locales/en.json` and `locales/zh-Hans.json`:
@@ -16,10 +24,15 @@ MyExtension.openclipext/
   openclip.json
   locales/
     en.json
-    zh-Hans.json
-    zh-Hant.json
+    de.json
+    es.json
     fr.json
     ja.json
+    ko.json
+    nl.json
+    pt-BR.json
+    zh-Hans.json
+    zh-Hant.json
 ```
 
 Reference catalog keys in manifest strings with `%key%` tokens:
@@ -50,6 +63,7 @@ Reference catalog keys in manifest strings with `%key%` tokens:
 }
 ```
 
+- Ship one locale file for every language in the shared roster above; `locales/en.json` is the required source baseline.
 - Keep locale files flat key-value maps of strings.
 - Leave brand names that never change across languages as plain strings in `openclip.json` instead of duplicating them in every locale file.
 - `%key%` tokens work in localizable manifest fields such as `name`, `description`, action titles, option labels, and choice labels.
@@ -134,4 +148,4 @@ esac
 
 ## Extension Store Metadata
 
-The extension catalog build (`scripts/sync-extensions.ts`) resolves `%key%` tokens in manifest text using `locales/en.json` so store cards show readable English text. The app resolves the same tokens against the user's active language at runtime, so include `locales/en.json` with every key referenced from `openclip.json`.
+The extension catalog build (`scripts/sync-extensions.ts`) resolves `%key%` tokens in manifest text using `locales/en.json` so store cards show readable English text. The app resolves the same tokens against the user's active language at runtime, so include `locales/en.json` with every key referenced from `openclip.json` and one file per locale in the shared roster.
