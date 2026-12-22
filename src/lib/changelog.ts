@@ -190,7 +190,9 @@ export function parseChangelogContent(content: string): ChangelogData {
   return {
     title,
     description,
-    releases,
+    // Exclude prereleases (e.g. -beta.1, -rc.1) from the public website changelog;
+    // they remain in CHANGELOG.md for GitHub Releases and Sparkle's beta channel.
+    releases: releases.filter((release) => !release.rawVersion.includes('-')),
   };
 }
 
