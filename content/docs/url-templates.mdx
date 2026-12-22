@@ -1,0 +1,41 @@
+---
+title: URL Templates
+description: Open web searches, issue trackers, and macOS app deep links directly from selected text.
+---
+
+URL template actions substitute placeholders with percent-encoded selection text and open the resulting URL in the source browser (for HTTP/HTTPS) or the registered system handler (for custom URI schemes).
+
+## Supported Placeholders
+
+| Token | Value |
+| :--- | :--- |
+| `{query}`, `{text}` | Trimmed selected text (percent-encoded) |
+| `{matched}` | Regex match substring (or full selection) |
+| `{capture1}`…`{captureN}` / `{1}`…`{N}` | Regex capture groups |
+| `{bundleID}` | Bundle identifier of the source app |
+| `{html}`, `{rtf}` | Rich HTML/RTF selection content (when captured) |
+
+## Examples
+
+### Web Search
+
+```json
+{
+  "title": "Search DuckDuckGo",
+  "icon": "symbol:magnifyingglass",
+  "type": "url",
+  "url": "https://duckduckgo.com/?q={query}"
+}
+```
+
+### Regex-Gated GitHub Repo Opener
+
+```json
+{
+  "title": "Open Repo",
+  "icon": "symbol:book",
+  "type": "url",
+  "url": "https://github.com/{query}",
+  "regex": "^[a-zA-Z0-9_-]+/[a-zA-Z0-9_-]+$"
+}
+```

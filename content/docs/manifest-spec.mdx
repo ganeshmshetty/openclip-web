@@ -1,0 +1,84 @@
+---
+title: Manifest Spec
+description: Reference for openclip.json extension manifests, action types, options, requirements, and localization.
+---
+
+Every OpenClip extension is a folder (or `.openclipext` package) containing an `openclip.json` manifest at its root.
+
+## Minimal Manifest
+
+```json
+{
+  "identifier": "com.example.lookup",
+  "name": "Wikipedia Lookup",
+  "description": "Search Wikipedia for the selected text",
+  "actions": [
+    {
+      "title": "Wikipedia",
+      "icon": "symbol:magnifyingglass",
+      "type": "url",
+      "url": "https://en.wikipedia.org/wiki/Special:Search?search={query}"
+    }
+  ]
+}
+```
+
+## Action Types
+
+| `type` | Description | Required Field |
+| :--- | :--- | :--- |
+| `"javascript"` | Runs in macOS JavaScriptCore (`OpenClipJSHost`) | `script` or `scriptFile` |
+| `"shell"` / `"scriptfile"` | Executes a shell, Python, Ruby, or Node script | `script` or `scriptFile` |
+| `"applescript"` | Runs AppleScript via `/usr/bin/osascript` | `script` or `scriptFile` |
+| `"url"` | Opens a URL template with percent-encoded tokens | `url` |
+| `"shortcut"` | Triggers a macOS Shortcut by name | `shortcutName` |
+
+Unknown `type` values cause the extension package to be rejected at load time.
+
+## Options
+
+Declare user-configurable settings at the manifest or action level:
+
+```json
+{
+  "options": [
+    {
+      "identifier": "api-key",
+      "label": "API Key",
+      "type": "secret"
+    },
+    {
+      "identifier": "indent",
+      "label": "Indent Spaces",
+      "type": "string",
+      "defaultValue": "2"
+    }
+  ]
+}
+```
+
+- **JavaScript** receives options via `openclip.options` and `openclip.option(id)`.
+- **Shell / Python** receives options as `OPENCLIP_OPTION_<UPPER_SNAKE_IDENTIFIER>` environment variables (for example, `api-key` → `OPENCLIP_OPTION_API_KEY`).
+- **`"type": "secret"`** stores values in `~/.openclip/secrets.json` (`0600` permissions) instead of standard preferences.
+
+## Content Requirements & Regex Gating
+
+Show an action only when the selection matches a regex or detected native content types:
+
+```json
+{
+  "requirements": {
+    "content": ["urls", "emails"]
+  }
+}
+```
+
+Supported `requirements.content` types: `urls`, `emails`, `dates`, `paths`, `phones`, and `addresses`. Detected items are exposed in JavaScript under `openclip.input.detected`.
+
+## Rich Input Capture
+
+Actions that need HTML or RTF from the source app can opt in with `"captureHtml": true` and/or `"captureRtf": true`. OpenClip captures missing rich representations on invocation and restores the user's clipboard before the script runs.
+
+## Localization
+
+Place flat JSON dictionaries under `locales/<bcp47>.json` (for example `locales/en.json`, `locales/zh-Hans.json`). Reference keys as `%key%` in manifest strings (`name`, `description`, `title`, `label`) or call `openclip.t("key", vars)` in JavaScript.

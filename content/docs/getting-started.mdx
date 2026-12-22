@@ -1,0 +1,41 @@
+---
+title: Getting Started
+description: Install OpenClip on macOS 14+, grant Accessibility permission, and trigger your first action.
+---
+
+OpenClip requires **macOS 14.0 (Sonoma) or later** and runs natively on both Apple Silicon and Intel Macs.
+
+## Installation
+
+### Homebrew (Recommended)
+
+```bash
+brew install --cask openclip
+```
+
+### Direct Download
+
+1. Download the latest `OpenClip.dmg` from [GitHub Releases](https://github.com/ganeshmshetty/openclip/releases) or [getopenclip.app/download](/download).
+2. Open the disk image and drag **OpenClip.app** into **Applications**.
+3. Launch OpenClip from Applications or Spotlight.
+
+## Granting Accessibility Permission
+
+OpenClip uses macOS Accessibility APIs to detect selected text without clobbering your clipboard.
+
+1. On first launch, onboarding prompts you to open **System Settings → Privacy & Security → Accessibility**.
+2. Toggle **OpenClip** on.
+3. Select any text in Notes, Safari, or your editor — the floating action bar appears right above your selection.
+
+## Core Workflows
+
+- **Select text anywhere**: Drag to select or double-click a word to summon the floating action bar.
+- **Search Palette (`⌥⌘C`)**: Press the global shortcut to fuzzy-search your entire action catalog (including actions hidden from the main bar) and run them from the keyboard.
+- **Secondary click (`Right-click` or `⇧-click`)**: Runs an action's alternate behavior — for example, copying a transformed result instead of replacing your selection.
+- **Built-in actions**: Copy, Cut, Paste, Search, Math evaluation, Case transformations, URL opening, and optional AI presets work out of the box.
+
+## Next Steps
+
+- Customize appearance and triggers in [Preferences](/docs/preferences).
+- Exclude specific apps or change per-app trigger rules in [App Rules](/docs/app-rules).
+- Browse and install community actions in [Managing Extensions](/docs/managing-extensions).

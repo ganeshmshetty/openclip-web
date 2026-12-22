@@ -1,0 +1,43 @@
+---
+title: AppleScript Runtime
+description: Automate native macOS apps like Notes, Mail, Safari, and Finder from selected text.
+---
+
+AppleScript actions run via `/usr/bin/osascript` off the main thread so a slow target app never blocks OpenClip and can always be cancelled from the loading toast.
+
+## Injected Properties
+
+OpenClip prepends these top-level properties to your script before running it:
+
+```applescript
+property OPENCLIP_TEXT : "<escaped selected text>"
+property OPENCLIP_HTML : "<escaped selected html>"
+property OPENCLIP_RTF : "<escaped selected rtf>"
+```
+
+## Examples
+
+### Create a Note in Apple Notes
+
+```applescript
+tell application "Notes"
+  activate
+  make new note at folder "Notes" with data OPENCLIP_TEXT
+end tell
+```
+
+### Transform Text and Return It
+
+```applescript
+use framework "Foundation"
+use scripting additions
+
+set currentText to NSString's stringWithString:OPENCLIP_TEXT
+return (currentText's uppercaseString() as text)
+```
+
+## Return Values
+
+- **Non-empty string return**: Delivered as transformed text per the user's click preference (replace, copy, or preview).
+- **Empty return**: Succeeds silently without modifying the selection or clipboard.
+- **Non-zero exit**: Surfaces the AppleScript error in an error toast.

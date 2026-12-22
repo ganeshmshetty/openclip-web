@@ -1,11 +1,14 @@
 import type { NextConfig } from "next";
 import bundleAnalyzer from "@next/bundle-analyzer";
+import { createMDX } from "fumadocs-mdx/next";
 
 const withBundleAnalyzer = bundleAnalyzer({
   enabled: process.env.ANALYZE === "true",
   openAnalyzer: false,
   analyzerMode: "json",
 });
+
+const withMDX = createMDX();
 
 const nextConfig: NextConfig = {
   // Static export to `out/`, served by Workers Static Assets (wrangler.jsonc). Pages,
@@ -15,4 +18,4 @@ const nextConfig: NextConfig = {
   output: "export",
 };
 
-export default withBundleAnalyzer(nextConfig);
+export default withMDX(withBundleAnalyzer(nextConfig));

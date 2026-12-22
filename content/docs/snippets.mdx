@@ -1,0 +1,23 @@
+---
+title: Snippets
+description: Create lightweight single-file actions with inline header metadata.
+---
+
+Snippets let you share or install a single-file action without creating a full folder and `openclip.json` manifest. Place metadata headers at the top of a script or URL snippet, and OpenClip parses the header automatically.
+
+## Example Header
+
+```javascript
+// #openclip
+// name: Title Case
+// icon: symbol:textformat
+// type: javascript
+
+function action(selection) {
+  return selection.replace(/\w\S*/g, (w) =>
+    w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()
+  );
+}
+```
+
+For multi-action extensions, localized labels, user-configurable options, or custom icons, use a full package with an [`openclip.json` manifest](/docs/manifest-spec).

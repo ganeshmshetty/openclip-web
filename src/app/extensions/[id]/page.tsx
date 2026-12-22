@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { getExtensionById, getCatalog, getBuildExtensionIds, type ExtensionItem } from '@/lib/extensions';
 import { siteUrl } from '@/lib/site';
 import ExtensionDetailContent from './ExtensionDetailContent';
-import { render } from 'pele';
+import mermaid from 'mermaid';
 import { diagramHash, DIAGRAM_LANGUAGE } from '@/docs/diagram-hash';
 
 // Prerendered at build time; see ../page.tsx.
@@ -72,11 +72,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * Extension READMEs are fetched live, so their ```mermaid fences are not in the
- * build-time diagram map. Render them here on the server: pele takes a few
- * milliseconds and nothing ships to the browser.
+ * Extension READMEs are fetched at build time, so render their ```mermaid fences
+ * here with Mermaid 13's DOM-free renderer. Nothing diagram-related ships to the browser.
  */
-function renderReadmeDiagrams(markdown?: string): Record<string, string> {
+async function renderReadmeDiagrams(markdown?: string): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   if (!markdown) return out;
   for (const match of markdown.matchAll(new RegExp('```' + DIAGRAM_LANGUAGE + '\\n([\\s\\S]*?)```', 'g'))) {
@@ -84,7 +83,9 @@ function renderReadmeDiagrams(markdown?: string): Record<string, string> {
     if (!chart) continue;
     const hash = diagramHash(chart);
     try {
-      const { svg } = render(chart, { idPrefix: `pele-${hash}`, responsive: true });
+      const { svg } = await mermaid.render(`mermaid-${hash}`, chart, {
+        config: { theme: 'base' },
+      });
       if (svg.trim().startsWith('<svg')) out[hash] = svg;
     } catch {
       // Falls back to a code block.
@@ -163,7 +164,11 @@ export default async function ExtensionDetailPage({ params }: Props) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdSoftwareApplication) }}
       />
-      <ExtensionDetailContent extension={ext} relatedExtensions={related} diagrams={renderReadmeDiagrams(ext.readmeMarkdown)} />
+      <ExtensionDetailContent
+        extension={ext}
+        relatedExtensions={related}
+        diagrams={await renderReadmeDiagrams(ext.readmeMarkdown)}
+      />
     </>
   );
 }
