@@ -1,14 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion } from 'motion/react';
 import { mediaURL } from '@/lib/media';
 
 type Clip = { name: string; label: string; src: string; glyph: React.ReactNode };
 
 const G = {
-  width: 12,
-  height: 12,
+  width: 13,
+  height: 13,
   viewBox: '0 0 16 16',
   fill: 'none',
   stroke: 'currentColor',
@@ -51,201 +51,161 @@ const CLIPS: Clip[] = [
   { name: 'qrcode', label: 'QR codes', src: mediaURL('extensions/com.openclip.qrcode.mp4'), glyph: GLYPHS.qr },
 ];
 
-function CoverflowVideo({ src, shouldPlay }: { src: string; shouldPlay: boolean }) {
+const KNOB_SPRING = { type: 'spring', stiffness: 420, damping: 34 } as const;
+
+function StageVideo({
+  src,
+  active,
+  inView,
+  preload,
+  onProgress,
+  onEnded,
+}: {
+  src: string;
+  active: boolean;
+  inView: boolean;
+  preload: 'auto' | 'metadata';
+  onProgress: (ratio: number) => void;
+  onEnded: () => void;
+}) {
   const ref = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     const video = ref.current;
-    if (!video || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    if (shouldPlay) {
+    if (!video) return;
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (active && inView && !reducedMotion) {
+      video.currentTime = 0;
       void video.play().catch(() => {});
     } else {
       video.pause();
     }
-  }, [shouldPlay]);
+  }, [active, inView]);
 
   return (
     <video
       ref={ref}
-      src={src}
+      src={`${src}#t=0.001`}
       muted
-      loop
       playsInline
-      preload="metadata"
-      className="block aspect-[16/10] w-full object-cover"
+      preload={preload}
+      onTimeUpdate={(e) => {
+        if (!active) return;
+        const v = e.currentTarget;
+        if (v.duration > 0) {
+          onProgress(Math.min(1, v.currentTime / v.duration));
+        }
+      }}
+      onEnded={() => {
+        if (active) onEnded();
+      }}
+      className={`absolute inset-0 block h-full w-full bg-[var(--bg-tertiary)] object-cover transition-opacity duration-300 ${
+        active ? 'opacity-100' : 'pointer-events-none opacity-0'
+      }`}
     />
   );
 }
 
 /**
- * Motion-powered Centered Coverflow for the 4 demo clips with soft left/right
- * edge fade (no hard clip edges), draggable center card, and sliding pill tabs.
+ * Segmented pill tabs paired with a single centered 16:10 video stage.
+ * Auto-advances on clip end while in view and uses #t=0.001 + neutral surface
+ * backgrounds so Safari never flashes black frames.
  */
 export function ClipsStrip() {
   const sectionRef = useRef<HTMLElement>(null);
-  const stageRef = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const [inView, setInView] = useState(false);
+  const [progress, setProgress] = useState(0);
 
   useEffect(() => {
     const section = sectionRef.current;
     if (!section) return;
     const io = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), {
-      threshold: 0.2,
+      threshold: 0.25,
     });
     io.observe(section);
     return () => io.disconnect();
   }, []);
 
-  useEffect(() => {
-    const stage = stageRef.current;
-    if (!stage) return;
-
-    let accumX = 0;
-    let gestureConsumed = false;
-    let lastTriggerAt = 0;
-    let prevAbsX = 0;
-    let idleTimer: number | undefined;
-
-    const onWheel = (e: WheelEvent) => {
-      const absX = Math.abs(e.deltaX);
-      const absY = Math.abs(e.deltaY);
-      if (absX <= absY || absX < 2) return;
-      e.preventDefault();
-
-      window.clearTimeout(idleTimer);
-      idleTimer = window.setTimeout(() => {
-        accumX = 0;
-        gestureConsumed = false;
-        prevAbsX = 0;
-      }, 180);
-
-      const now = performance.now();
-      if (gestureConsumed) {
-        // Ignore inertial momentum tail unless a distinct new flick spikes deltaX.
-        const isNewFlick = now - lastTriggerAt > 350 && absX > prevAbsX + 20 && absX >= 28;
-        prevAbsX = absX;
-        if (!isNewFlick) return;
-        gestureConsumed = false;
-        accumX = 0;
-      }
-
-      prevAbsX = absX;
-      accumX += e.deltaX;
-
-      if (Math.abs(accumX) >= 32) {
-        const delta = accumX > 0 ? 1 : -1;
-        accumX = 0;
-        gestureConsumed = true;
-        lastTriggerAt = now;
-        setIndex((prev) => (prev + delta + CLIPS.length) % CLIPS.length);
-      }
-    };
-
-    stage.addEventListener('wheel', onWheel, { passive: false });
-    return () => {
-      stage.removeEventListener('wheel', onWheel);
-      window.clearTimeout(idleTimer);
-    };
-  }, []);
-
-  const step = (delta: number) => {
-    setIndex((prev) => (prev + delta + CLIPS.length) % CLIPS.length);
+  const selectClip = (nextIndex: number) => {
+    setIndex((nextIndex + CLIPS.length) % CLIPS.length);
+    setProgress(0);
   };
-
-  const active = CLIPS[index];
 
   return (
     <section ref={sectionRef} className="py-10 sm:py-16" aria-label="Featured clips">
       <div className="section-shell">
-        {/* Active clip title */}
-        <div className="mb-5 flex h-9 items-center justify-center overflow-hidden">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={active.name}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              className="inline-flex items-center gap-2.5 text-[20px] sm:text-[24px] font-semibold tracking-tight text-[var(--text-primary)]"
-            >
-              <span className="text-[var(--text-secondary)] [&_svg]:h-[18px] [&_svg]:w-[18px]">
-                {active.glyph}
-              </span>
-              <span>{active.label}</span>
-            </motion.div>
-          </AnimatePresence>
-        </div>
-
-        {/* Coverflow stage with soft left/right mask fade (no hard edges) */}
-        <div
-          ref={stageRef}
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'ArrowRight') step(1);
-            else if (e.key === 'ArrowLeft') step(-1);
-          }}
-          className="relative flex w-full items-center justify-center overflow-hidden py-4 outline-none [touch-action:pan-y]"
-          style={{
-            WebkitMaskImage:
-              'linear-gradient(to right, transparent 0%, #000 14%, #000 86%, transparent 100%)',
-            maskImage:
-              'linear-gradient(to right, transparent 0%, #000 14%, #000 86%, transparent 100%)',
-          }}
-        >
-          <div className="relative w-[82vw] max-w-[540px] aspect-[16/10]">
+        {/* Segmented pill tabs — matches navbar and Clip Store controls */}
+        <div className="mb-6 flex justify-center">
+          <div
+            role="tablist"
+            aria-label="Featured clips"
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                selectClip(index + 1);
+              } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                selectClip(index - 1);
+              }
+            }}
+            className="home-tabs nav-shell store-control inline-flex h-[42px] max-w-full items-stretch px-1"
+          >
             {CLIPS.map((clip, i) => {
-              let offset = i - index;
-              if (offset > CLIPS.length / 2) offset -= CLIPS.length;
-              if (offset < -CLIPS.length / 2) offset += CLIPS.length;
-              const abs = Math.abs(offset);
-              const isCenter = offset === 0;
-
+              const active = i === index;
               return (
-                <motion.figure
+                <button
                   key={clip.name}
-                  aria-label={clip.label}
-                  onClick={() => {
-                    if (!isCenter) setIndex(i);
-                  }}
-                  style={{ zIndex: CLIPS.length - abs }}
-                  animate={{
-                    x: abs > 1 ? '0%' : `${offset * 54}%`,
-                    scale: isCenter ? 1 : abs > 1 ? 0.72 : 0.82,
-                    opacity: abs > 1 ? 0 : isCenter ? 1 : 0.55,
-                  }}
-                  transition={{ type: 'spring', stiffness: 220, damping: 26 }}
-                  drag={isCenter ? 'x' : false}
-                  dragConstraints={{ left: 0, right: 0 }}
-                  dragElastic={0.18}
-                  onDragEnd={(_, info) => {
-                    if (info.offset.x < -50 || info.velocity.x < -300) step(1);
-                    else if (info.offset.x > 50 || info.velocity.x > 300) step(-1);
-                  }}
-                  className={`absolute inset-0 overflow-hidden rounded-2xl border border-[var(--border-subtle)]/70 bg-black shadow-xl ${
-                    isCenter ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => selectClip(i)}
+                  className={`nav-chip relative my-[3px] gap-1.5 self-stretch px-3.5 sm:px-4 ${
+                    active ? 'nav-chip-active' : ''
                   }`}
                 >
-                  <CoverflowVideo src={clip.src} shouldPlay={isCenter && inView} />
-                </motion.figure>
+                  {active && (
+                    <motion.span
+                      layoutId="clips-knob"
+                      className="nav-knob overflow-hidden"
+                      transition={KNOB_SPRING}
+                      initial={false}
+                    >
+                      <span
+                        className="absolute inset-x-3 bottom-0 h-[2px] origin-left rounded-full bg-[var(--accent)] opacity-75 transition-transform duration-150 ease-linear"
+                        style={{ transform: `scaleX(${progress})` }}
+                      />
+                    </motion.span>
+                  )}
+                  <span className="relative z-10 flex items-center gap-1.5">
+                    {clip.glyph}
+                    <span>{clip.label}</span>
+                  </span>
+                </button>
               );
             })}
           </div>
         </div>
 
-        {/* Pagination dots */}
-        <div className="mt-4 flex items-center justify-center gap-1.5" aria-hidden="true">
-          {CLIPS.map((clip, i) => (
-            <button
-              key={clip.name}
-              type="button"
-              tabIndex={-1}
-              onClick={() => setIndex(i)}
-              className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
-                index === i ? 'w-5 bg-[var(--text-primary)]' : 'w-1.5 bg-[var(--border-strong)]'
-              }`}
-            />
-          ))}
+        {/* Single centered 16:10 video stage */}
+        <div className="mx-auto w-full max-w-[720px]">
+          <figure
+            aria-label={CLIPS[index].label}
+            className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] shadow-xl"
+          >
+            {CLIPS.map((clip, i) => (
+              <StageVideo
+                key={clip.name}
+                src={clip.src}
+                active={i === index}
+                inView={inView}
+                preload={i === 0 ? 'auto' : 'metadata'}
+                onProgress={setProgress}
+                onEnded={() => selectClip(index + 1)}
+              />
+            ))}
+          </figure>
         </div>
       </div>
     </section>
