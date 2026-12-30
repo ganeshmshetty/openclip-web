@@ -26,7 +26,7 @@ The Worker handles these routes through `run_worker_first` and `src/worker/`:
 - `/api/v1/icon/:id` serves a baked icon or falls back to the upstream icon.
 - `/download` redirects to the latest GitHub release.
 
-The build fails when GitHub cannot serve the extensions catalog or stats. Optional syncs fall back to committed copies.
+The build fails when the shared extensions catalog on GitHub Pages cannot be fetched or is malformed. Optional syncs fall back to committed copies.
 
 ### Environment
 
@@ -38,4 +38,4 @@ The build fails when GitHub cannot serve the extensions catalog or stats. Option
 
 Set the Worker secret with `bunx wrangler secret put GITHUB_TOKEN`.
 
-The extensions publish workflow dispatches `sync-extensions` here. It pulls the `openclip-extensions` archive, copies catalog metadata and icons, regenerates `extension-icon-hashes.json` and `extensionsData.json`, and pushes to `main`. That push triggers the Cloudflare build.
+The extensions publish workflow dispatches `sync-extensions` here. It fetches the shared `catalog.json` and `details/<id>.json` from the `openclip-extensions` GitHub Pages deployment, mirrors published icons, regenerates `extension-icon-hashes.json` and `extensionsData.json`, and pushes to `main`. That push triggers the Cloudflare build.

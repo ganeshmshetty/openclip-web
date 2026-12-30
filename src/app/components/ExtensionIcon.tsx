@@ -20,8 +20,8 @@ interface Props {
 /**
  * Renders an extension's normalized monochrome icon.
  *
- * Icons are copied into `public/icons/extensions` at build (see
- * `copyPublishedIcons` in scripts/sync-extensions.ts), so they load from this
+ * Icons are mirrored into `public/icons/extensions` at build (see
+ * `syncIcons` in scripts/sync-extensions.ts), so they load from this
  * origin as ordinary lazy images. The publish pipeline emits black monochrome
  * SVGs, so dark mode inverts them rather than fetching and inlining the markup.
  *
