@@ -28,7 +28,7 @@
  */
 import { createHash } from 'crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
-import { join } from 'path';
+import { join, resolve, sep } from 'path';
 import {
   OUT_OF_RANGE_PAGE_MARKER,
   PREBUILT_API_DIR,
@@ -44,21 +44,30 @@ const ICONS_DIR = join(PUBLIC_DIR, 'icons/extensions');
 const ICON_HASHES_FILE = join(__dirname, '../src/lib/extension-icon-hashes.json');
 const ATTEMPTS = 3;
 const SUPPORTED_SCHEMA_VERSION = 1;
+const TOKEN_HOSTS = new Set(['raw.githubusercontent.com', 'codeload.github.com', 'api.github.com', 'github.com']);
+const ID_PATTERN = /^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$/i;
 
 const REPO = 'ganeshmshetty/openclip-extensions';
 const CATALOG_URL = 'https://ganeshmshetty.github.io/openclip-extensions/catalog.json';
 const RAW_ICONS_URL = `https://raw.githubusercontent.com/${REPO}/main/published/icons`;
 const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
-const headers: HeadersInit = {
-  'User-Agent': 'OpenClip-Web-Build',
-  ...(token ? { Authorization: `Bearer ${token}` } : {}),
-};
+
+function requestHeaders(url: string): HeadersInit {
+  const headers: HeadersInit = { 'User-Agent': 'OpenClip-Web-Build' };
+  if (!token) return headers;
+  try {
+    if (TOKEN_HOSTS.has(new URL(url).hostname.toLowerCase())) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+  } catch {}
+  return headers;
+}
 
 async function fetchWithRetry(url: string, label: string): Promise<Response> {
   let lastError: unknown;
   for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
     try {
-      const res = await fetch(url, { headers, signal: AbortSignal.timeout(15000) });
+      const res = await fetch(url, { headers: requestHeaders(url), signal: AbortSignal.timeout(15000) });
       if (res.ok) return res;
       lastError = new Error(`HTTP ${res.status}`);
       if (res.status === 404) break;
@@ -86,16 +95,23 @@ async function fetchSharedCatalog(): Promise<Record<string, unknown>> {
 /** Downloads icons the committed/synced set lacks; returns how many were added. */
 async function bakeMissingIcons(ids: string[]): Promise<number> {
   mkdirSync(ICONS_DIR, { recursive: true });
-  const missing = [...new Set(ids.map((id) => id.toLowerCase()))].filter(
-    (id) => !existsSync(join(ICONS_DIR, `${id}.svg`))
+  const root = resolve(ICONS_DIR);
+  const validIds = [...new Set(ids.map((id) => id.toLowerCase()))].filter((id) =>
+    ID_PATTERN.test(id) && !id.includes('..')
   );
+  if (validIds.length !== ids.length) {
+    console.warn('[ExtensionsAPI] ⚠ Ignoring catalog extension ids that are not valid file names');
+  }
+  const missing = validIds.filter((id) => !existsSync(join(ICONS_DIR, `${id}.svg`)));
   let added = 0;
   await Promise.all(
     missing.map(async (id) => {
+      const dest = resolve(ICONS_DIR, `${id}.svg`);
+      if (!dest.startsWith(`${root}${sep}`) || !dest.endsWith('.svg')) return;
       try {
         const svg = await (await fetchWithRetry(`${RAW_ICONS_URL}/${id}.svg`, `icon ${id}`)).text();
         if (!svg.trim().startsWith('<svg')) throw new Error('not an SVG');
-        writeFileSync(join(ICONS_DIR, `${id}.svg`), svg);
+        writeFileSync(dest, svg);
         added++;
       } catch (err) {
         console.warn(`[ExtensionsAPI] ⚠ ${(err as Error).message}; ${id} keeps the /api/v1/icon proxy URL`);
@@ -128,6 +144,17 @@ async function main() {
   const extensions = catalogData.extensions as ExtensionItem[] | undefined;
   if (!Array.isArray(extensions) || extensions.length === 0) {
     throw new Error('[ExtensionsAPI] catalog.json has no extensions; refusing to bake an empty store');
+  }
+  const seenIds = new Set<string>();
+  for (const extension of extensions) {
+    if (typeof extension?.id !== 'string' || !ID_PATTERN.test(extension.id) || extension.id.includes('..')) {
+      throw new Error(`[ExtensionsAPI] catalog.json has an invalid extension id: ${JSON.stringify(extension?.id)}`);
+    }
+    const key = extension.id.toLowerCase();
+    if (seenIds.has(key)) {
+      throw new Error(`[ExtensionsAPI] catalog.json has a duplicate extension id: ${extension.id}`);
+    }
+    seenIds.add(key);
   }
 
   const addedIcons = await bakeMissingIcons(extensions.map((e) => e.id));

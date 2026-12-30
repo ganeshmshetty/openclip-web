@@ -84,7 +84,6 @@ import { PREBUILT_CATALOG_PATH } from './extensions-query';
 
 export { CURATED_FEATURED_IDS } from './featured-extensions';
 
-const REPO = 'ganeshmshetty/openclip-extensions';
 /** Ids from the shared catalog's `featured` field; anything malformed is dropped. */
 export function parseFeaturedIds(data: unknown): string[] {
   return Array.isArray(data)
@@ -307,37 +306,8 @@ export async function getExtensionById(id: string): Promise<ExtensionItem | unde
   const lowerId = id.toLowerCase();
   const found = catalog.find((ext) => ext.id.toLowerCase() === lowerId || ext.id === id);
 
-  const syncedMap = (extensionsPayload?.extensions || {}) as unknown as Record<string, SyncedExtensionData>;
-  const synced = syncedMap[lowerId] || syncedMap[id];
-
-  let item: ExtensionItem | undefined;
-
-  if (found) {
-    item = { ...found };
-  } else if (synced) {
-    // Detail data remaining from the synced snapshot without a live catalog entry.
-    item = {
-      id: synced.id,
-      name: synced.name,
-      description: synced.description,
-      author: synced.author,
-      icon: 'puzzlepiece',
-      version: synced.version,
-      downloadCount: 0,
-      downloadURL: `https://github.com/${REPO}/releases/download/${encodeURIComponent(synced.id)}%40${synced.version}/${synced.pkgName}.zip`,
-      actionType: synced.actionType,
-      minOpenClipVersion: synced.minOpenClipVersion,
-      sourceURL: synced.sourceURL,
-      hasAuthoredReadme: synced.hasAuthoredReadme,
-      readmeMarkdown: synced.readmeMarkdown,
-      options: synced.options,
-      requirements: synced.requirements,
-      keywords: synced.keywords,
-      subActions: synced.subActions,
-    };
-  }
-
-  if (!item) return undefined;
+  if (!found) return undefined;
+  const item: ExtensionItem = { ...found };
 
   // If a catalog entry has no README yet, synthesize one from its metadata.
   if (!item.readmeMarkdown) {
@@ -375,29 +345,9 @@ function localIconURL(id: string): string {
 }
 
 /**
- * Ids present in the build-time snapshot, for prerendering the store's detail pages.
- * Reads the committed payload rather than the live catalog so `generateStaticParams`
- * needs no network access at build time.
- */
-export function getSyncedExtensionIds(): string[] {
-  const syncedMap = (extensionsPayload?.extensions || {}) as unknown as Record<string, SyncedExtensionData>;
-  const ids = new Set<string>();
-  for (const entry of Object.values(syncedMap)) {
-    if (entry?.id) ids.add(entry.id);
-  }
-  return [...ids];
-}
-
-/**
- * Every extension detail page the build should prerender.
- *
- * The sitemap is built from the live catalog, so page generation must use the same
- * source — otherwise sitemap URLs that are missing from the committed snapshot fall
- * through to on-demand rendering. The snapshot stays in the set as an offline fallback.
+ * Every extension detail page the build should prerender, and the sitemap advertises.
  */
 export async function getBuildExtensionIds(): Promise<string[]> {
-  const ids = new Set(getSyncedExtensionIds());
   const catalog = await getCatalog();
-  for (const entry of catalog) ids.add(entry.id);
-  return [...ids];
+  return [...new Set(catalog.map((entry) => entry.id))];
 }

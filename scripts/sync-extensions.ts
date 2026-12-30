@@ -21,6 +21,8 @@ const SUPPORTED_SCHEMA_VERSION = 1;
 const ATTEMPTS = 3;
 const ICON_CONCURRENCY = 8;
 const githubToken = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
+const TOKEN_HOSTS = new Set(['raw.githubusercontent.com', 'codeload.github.com', 'api.github.com', 'github.com']);
+const ID_PATTERN = /^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$/i;
 
 interface CatalogExtension {
   id: string;
@@ -63,10 +65,9 @@ interface DetailsPayload {
   options?: SyncedOption[];
   requirements?: SyncedRequirements;
   subActions?: SyncedSubAction[];
-  files?: string[];
 }
 
-export interface SyncedOption {
+interface SyncedOption {
   identifier: string;
   label?: string;
   type?: string;
@@ -75,7 +76,7 @@ export interface SyncedOption {
   description?: string;
 }
 
-export interface SyncedSubAction {
+interface SyncedSubAction {
   id?: string;
   title: string;
   type: string;
@@ -83,7 +84,7 @@ export interface SyncedSubAction {
   description?: string;
 }
 
-export interface SyncedRequirements {
+interface SyncedRequirements {
   regex?: string;
   regexNegated?: boolean;
   minLength?: number;
@@ -91,7 +92,7 @@ export interface SyncedRequirements {
   [key: string]: unknown;
 }
 
-export interface SyncedExtensionData {
+interface SyncedExtensionData {
   id: string;
   pkgName: string;
   name: string;
@@ -109,9 +110,19 @@ export interface SyncedExtensionData {
   subActions: SyncedSubAction[];
 }
 
-async function fetchWithRetry(url: string, label: string, timeoutMs = 30000): Promise<Response> {
+function requestHeaders(url: string): HeadersInit {
   const headers: HeadersInit = { 'User-Agent': 'OpenClip-Web-Build' };
-  if (githubToken) headers.Authorization = `Bearer ${githubToken}`;
+  if (!githubToken) return headers;
+  try {
+    if (TOKEN_HOSTS.has(new URL(url).hostname.toLowerCase())) {
+      headers.Authorization = `Bearer ${githubToken}`;
+    }
+  } catch {}
+  return headers;
+}
+
+async function fetchWithRetry(url: string, label: string, timeoutMs = 30000): Promise<Response> {
+  const headers = requestHeaders(url);
 
   let lastError: unknown;
   for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
@@ -151,12 +162,44 @@ async function fetchCatalog(): Promise<CatalogExtension[]> {
   if (!Array.isArray(payload.extensions) || payload.extensions.length === 0) {
     throw new Error('catalog.json has no extensions');
   }
-  return payload.extensions.filter((item) => item && typeof item.id === 'string' && item.id.trim() !== '');
+  const seen = new Set<string>();
+  const extensions: CatalogExtension[] = [];
+  for (const item of payload.extensions) {
+    if (!item || typeof item.id !== 'string' || !ID_PATTERN.test(item.id) || item.id.includes('..')) {
+      throw new Error(`catalog.json contains an invalid extension id: ${JSON.stringify(item?.id)}`);
+    }
+    const key = item.id.toLowerCase();
+    if (seen.has(key)) throw new Error(`catalog.json contains duplicate extension id: ${item.id}`);
+    seen.add(key);
+    extensions.push(item);
+  }
+  return extensions;
+}
+
+function detailsURL(item: CatalogExtension): string {
+  const rawPath = typeof item.details === 'string' && item.details.trim()
+    ? item.details.trim()
+    : `details/${item.id.toLowerCase()}.json`;
+  const base = new URL(CATALOG_URL);
+  const allowedPrefix = new URL('details/', CATALOG_URL).pathname;
+  let resolved: URL;
+  try {
+    resolved = new URL(rawPath, base);
+  } catch {
+    throw new Error(`invalid details path for ${item.id}`);
+  }
+  if (
+    resolved.origin !== base.origin ||
+    !resolved.pathname.startsWith(allowedPrefix) ||
+    !resolved.pathname.endsWith('.json')
+  ) {
+    throw new Error(`details path for ${item.id} must stay under ${allowedPrefix} on ${base.origin}`);
+  }
+  return resolved.toString();
 }
 
 async function fetchDetails(item: CatalogExtension): Promise<DetailsPayload> {
-  const path = item.details || `details/${item.id}.json`;
-  const url = new URL(path, CATALOG_URL).toString();
+  const url = detailsURL(item);
   return (await (await fetchWithRetry(url, `details for ${item.id}`)).json()) as DetailsPayload;
 }
 
@@ -355,7 +398,12 @@ function buildExtension(item: CatalogExtension, detail: DetailsPayload): SyncedE
 async function fetchIcon(item: CatalogExtension): Promise<string | null> {
   const id = item.id.toLowerCase();
   const sources = [`${RAW_ICONS_URL}/${encodeURIComponent(id)}.svg`];
-  if (item.iconURL) sources.push(item.iconURL);
+  if (typeof item.iconURL === 'string') {
+    try {
+      const parsed = new URL(item.iconURL);
+      if (parsed.protocol === 'https:') sources.push(parsed.toString());
+    } catch {}
+  }
 
   for (const url of sources) {
     try {
@@ -370,6 +418,7 @@ async function syncIcons(catalog: CatalogExtension[], webRoot: string): Promise<
   const targetDir = join(webRoot, 'public/icons/extensions');
   mkdirSync(targetDir, { recursive: true });
 
+  const root = resolve(targetDir);
   const catalogIds = new Set(catalog.map((item) => item.id.toLowerCase()));
   let pruned = 0;
   for (const file of readdirSync(targetDir)) {
@@ -386,7 +435,11 @@ async function syncIcons(catalog: CatalogExtension[], webRoot: string): Promise<
 
   await mapLimit(catalog, ICON_CONCURRENCY, async (item) => {
     const id = item.id.toLowerCase();
-    const file = join(targetDir, `${id}.svg`);
+    const file = resolve(targetDir, `${id}.svg`);
+    if (!file.startsWith(`${root}/`) || !file.endsWith('.svg')) {
+      failed.push(id);
+      return;
+    }
     const svg = await fetchIcon(item);
     if (!svg) {
       if (existsSync(file)) {
@@ -424,7 +477,7 @@ async function syncIcons(catalog: CatalogExtension[], webRoot: string): Promise<
   return icons;
 }
 
-export async function syncExtensions(): Promise<void> {
+async function syncExtensions(): Promise<void> {
   const webRoot = resolve(__dirname, '../');
   const outputDir = join(webRoot, 'src/docs/data');
   const outputFile = join(outputDir, 'extensionsData.json');
@@ -458,6 +511,7 @@ export async function syncExtensions(): Promise<void> {
 
   console.log(`[Extensions Sync] Fetched shared catalog with ${catalog.length} extensions`);
   const results: Record<string, SyncedExtensionData> = {};
+  const missing: string[] = [];
   await mapLimit(catalog, ICON_CONCURRENCY, async (item) => {
     try {
       const detail = await fetchDetails(item);
@@ -465,9 +519,25 @@ export async function syncExtensions(): Promise<void> {
       results[data.id.toLowerCase()] = data;
       results[data.id] = data;
     } catch (err) {
-      console.error(`[Extensions Sync] Error processing ${item.id}:`, err);
+      const cached = existingMap.get(item.id.toLowerCase());
+      if (cached) {
+        console.warn(
+          `[Extensions Sync] ⚠ ${item.id}: ${(err as Error).message}; keeping cached details.`
+        );
+        results[cached.id.toLowerCase()] = cached;
+        results[cached.id] = cached;
+      } else {
+        missing.push(item.id);
+        console.error(`[Extensions Sync] Error processing ${item.id}:`, err);
+      }
     }
   });
+
+  if (missing.length > 0) {
+    throw new Error(
+      `Could not fetch details for ${missing.length} extension(s) with no cached copy: ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? ', …' : ''}. Leaving extensionsData.json unchanged.`
+    );
+  }
 
   const builtCount = Object.keys(results).length;
   if (builtCount === 0) {
