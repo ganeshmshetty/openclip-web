@@ -162,20 +162,13 @@
       "author": "echohn",
       "version": "1.1.1",
       "minOpenClipVersion": "1.13.0",
-      "actionType": "Action Group",
+      "actionType": "URL Template",
       "sourceURL": "https://github.com/ganeshmshetty/openclip-extensions/tree/main/raw/Due.openclipext",
       "hasAuthoredReadme": true,
       "readmeMarkdown": "# Due for OpenClip\n\nSend selected text to [Due](https://www.dueapp.com/) as a brand-new reminder. Due handles the scheduling — add a time inside the app right after it opens.\n\n## Features\n\n- **Add Reminder** — opens Due with the selected text pre-filled as a new reminder.\n- Instant URL-scheme action: no scripts, no permissions, no waiting.\n- Works with any app on macOS.\n\n## Usage Examples\n\n1. Select a phrase like *call the dentist tomorrow*.\n2. Click **Due → Add Reminder**.\n3. Due opens with the reminder pre-filled — set the time and confirm.\n\n## Requirements\n\n- [Due for Mac](https://www.dueapp.com/mac.html) installed.\n- OpenClip's Accessibility permission for text selection.\n\n## Privacy\n\nThe selected text is passed to Due via its `due://` URL scheme on your machine. No network requests, analytics, or tracking are involved.",
       "options": [],
       "keywords": [],
-      "subActions": [
-        {
-          "id": "add",
-          "title": "Add Reminder",
-          "type": "url",
-          "icon": "due.svg"
-        }
-      ]
+      "subActions": []
     },
     "com.echohn.openclip.omnifocus": {
       "id": "com.echohn.openclip.omnifocus",
@@ -193,9 +186,15 @@
       "keywords": [],
       "subActions": [
         {
-          "id": "omnifocus",
-          "title": "OmniFocus",
-          "type": "group",
+          "id": "inbox",
+          "title": "Add to Inbox",
+          "type": "applescript",
+          "icon": "omnitick.svg"
+        },
+        {
+          "id": "quickentry",
+          "title": "Quick Entry",
+          "type": "applescript",
           "icon": "omnitick.svg"
         }
       ]
@@ -377,7 +376,7 @@
       "author": "OpenClip Team",
       "version": "1.1.1",
       "minOpenClipVersion": "1.13.0",
-      "actionType": "Action Group",
+      "actionType": "JavaScript",
       "sourceURL": "https://github.com/ganeshmshetty/openclip-extensions/tree/main/raw/Bitly.openclipext",
       "hasAuthoredReadme": true,
       "readmeMarkdown": "# Bitly URL Shortener\n\nShorten a selected HTTP or HTTPS URL with Bitly. A scheme-less domain such as `www.youtube.com` is treated as HTTPS.\n\n## Features\n\n- Shorten HTTP and HTTPS URLs, including domains without a scheme.\n- Return the short link using your preferred OpenClip output setting.\n- Store your access token securely in OpenClip's secret storage.\n- Your Group GUID is fetched automatically — no manual lookup needed.\n\n## Usage Examples\n\nSelect `https://example.com/a-long-page` or `www.example.com`, then choose **Shorten with Bitly**. OpenClip pastes, copies, or previews the returned short link according to your action settings.\n\n## Configuration\n\n1. Log in to your Bitly account and go to **Settings → Developer settings → Generic Access Token**.\n2. Enter your account password and click **Generate token**. Copy it immediately.\n3. Open the Bitly extension's settings in OpenClip and paste the token.\n\nThat's it — OpenClip automatically looks up your default Bitly group.\n\n- **Access Token** — your Bitly generic access token. OpenClip stores it as a secret.\n\n## Requirements\n\n- A free Bitly account (1,000 API requests/month included).\n- A generic access token from Bitly's developer settings.\n- OpenClip 1.3.0 or later.\n\nThe selected URL is sent to Bitly to create the short link. Your Bitly account's limits and permissions apply.",
@@ -389,20 +388,19 @@
           "description": ""
         }
       ],
+      "requirements": {
+        "requiredOptions": [
+          "accessToken"
+        ],
+        "regex": "(?i)^\\s*(?:https?:\\/\\/\\S+|(?:www\\.)?[-a-zA-Z0-9@:%._\\+~#=]{1,256}\\.[a-zA-Z]{2,24}\\b[-a-zA-Z0-9()@:%_\\+.~#?&\\/\\/=]*)\\s*$"
+      },
       "keywords": [
         "bitly",
         "shorten",
         "short link",
         "url"
       ],
-      "subActions": [
-        {
-          "id": "com.openclip.bitly.action.0.shorten",
-          "title": "Shorten with Bitly",
-          "type": "javascript",
-          "icon": "icon.svg"
-        }
-      ]
+      "subActions": []
     },
     "com.openclip.bold": {
       "id": "com.openclip.bold",
@@ -750,11 +748,14 @@
       "author": "OpenClip Team",
       "version": "1.0.2",
       "minOpenClipVersion": "1.13.0",
-      "actionType": "Action Group",
+      "actionType": "JavaScript",
       "sourceURL": "https://github.com/ganeshmshetty/openclip-extensions/tree/main/raw/ColorPeek.openclipext",
       "hasAuthoredReadme": true,
       "readmeMarkdown": "# Color Peek\n\nShows a swatch for a hex color in the selected text.\n\n## Features\n\n- Recognizes `#RGB`, `#RGBA`, `#RRGGBB`, and `#RRGGBBAA`.\n- Appears only when the selection contains a hex code.\n- Expands shorthand values and keeps alpha. Transparent colors show a checkerboard behind the swatch.\n- Opening the card leaves the clipboard alone. Copy (hex) and Save are explicit actions.\n\n## Usage examples\n\n| Selection | Result |\n| :--- | :--- |\n| `#ff8800` | 🟧 `#FF8800` in the card |\n| `brand #f80` | 🟧 `#FF8800` in the card |\n| `#ff880080` | A translucent swatch labeled `#FF880080` |\n| `hello world` | No action for this selection |\n\n## Requirements\n\nOpenClip 1.10.0 or newer, because the extension uses typed inline color results.",
       "options": [],
+      "requirements": {
+        "regex": "#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\\b"
+      },
       "keywords": [
         "color",
         "colour",
@@ -763,14 +764,7 @@
         "peek",
         "inline"
       ],
-      "subActions": [
-        {
-          "id": "color",
-          "title": "Color Peek",
-          "type": "javascript",
-          "icon": "paintpalette"
-        }
-      ]
+      "subActions": []
     },
     "com.openclip.constantcase": {
       "id": "com.openclip.constantcase",
@@ -1547,7 +1541,7 @@
       "author": "Ganesh M",
       "version": "1.0.1",
       "minOpenClipVersion": "1.13.0",
-      "actionType": "Action Group",
+      "actionType": "JavaScript",
       "sourceURL": "https://github.com/ganeshmshetty/openclip-extensions/tree/main/raw/JiraIssue.openclipext",
       "hasAuthoredReadme": true,
       "readmeMarkdown": "# Jira Issue\n\nTurn selected text into a Jira issue. The first line becomes the summary and everything after it becomes the description.\n\n## Features\n\n- Creates the issue through the Jira Cloud REST API, copies the issue link, and shows the issue key (like `PROJ-42`).\n- No API token? It opens Jira's create-issue page with the summary and description filled in, so you can pick the project and submit.\n\n## Configuration\n\n- **Site URL**: your Jira site, like `https://your-team.atlassian.net`.\n- **Email**: the email of your Atlassian account.\n- **API Token**: create one at **id.atlassian.com → Security → API tokens**. Stored as a secret.\n- **Project Key**: the project to create issues in, like `PROJ`.\n- **Issue Type**: defaults to `Task`. Use any type your project has, like `Bug` or `Story`.\n\n## Requirements\n\n- A Jira Cloud site.\n- OpenClip 1.3.0 or later.\n\nThe selected text is sent to your Jira site to create the issue.",
@@ -1593,14 +1587,7 @@
         "bug",
         "task"
       ],
-      "subActions": [
-        {
-          "id": "create",
-          "title": "Create Jira Issue",
-          "type": "javascript",
-          "icon": "icon.svg"
-        }
-      ]
+      "subActions": []
     },
     "com.openclip.joincommas": {
       "id": "com.openclip.joincommas",
@@ -1719,7 +1706,7 @@
       "author": "Ganesh M",
       "version": "1.0.1",
       "minOpenClipVersion": "1.13.0",
-      "actionType": "Action Group",
+      "actionType": "JavaScript",
       "sourceURL": "https://github.com/ganeshmshetty/openclip-extensions/tree/main/raw/LinearIssue.openclipext",
       "hasAuthoredReadme": true,
       "readmeMarkdown": "# Linear Issue\n\nTurn selected text into a Linear issue. The first line becomes the title and everything after it becomes the description.\n\n## Features\n\n- Creates the issue through Linear's API, copies the issue link, and shows the issue ID (like `ENG-123`).\n- No API key? It opens Linear's new-issue page with the title and description already filled in.\n\n## Configuration\n\n- **API Key**: a personal API key from Linear **Settings → Security & access → Personal API keys**. Stored as a secret.\n- **Team Key**: the short team key, like `ENG`. Leave empty to use your first team.\n\n## Requirements\n\n- A Linear account.\n- OpenClip 1.3.0 or later.\n\nThe selected text is sent to Linear to create the issue.",
@@ -1744,14 +1731,7 @@
         "bug",
         "task"
       ],
-      "subActions": [
-        {
-          "id": "create",
-          "title": "Create Linear Issue",
-          "type": "javascript",
-          "icon": "icon.svg"
-        }
-      ]
+      "subActions": []
     },
     "com.openclip.linecount": {
       "id": "com.openclip.linecount",
@@ -4025,20 +4005,13 @@
       "author": "OpenClip Community",
       "version": "1.0.2",
       "minOpenClipVersion": "1.13.0",
-      "actionType": "Action Group",
+      "actionType": "AppleScript",
       "sourceURL": "https://github.com/ganeshmshetty/openclip-extensions/tree/main/raw/Tinycast.openclipext",
       "hasAuthoredReadme": true,
       "readmeMarkdown": "# Tinycast\n\nSend selected text directly into [Tinycast](https://github.com/abue-ammar/tinycast) (open-source Raycast alternative) for instant searching, running commands, calculating expressions, or querying AI.\n\n## Features\n\n- **Instant Summon**: Opens Tinycast's launcher with your selection already typed in the search bar.\n- **No clipboard overwrite**: Uses Tinycast's search deeplink instead of pasting.\n\n## Usage\n\n1. Select any text (search query, math expression, app name, or prompt).\n2. Click the **Tinycast** icon in the OpenClip action bar.\n3. Tinycast opens with your selection in the search bar.\n\nThe first time, Tinycast may ask you to allow the deeplink — choose Always Allow.\n\n## Requirements\n\n- [Tinycast](https://github.com/abue-ammar/tinycast) installed on macOS.",
       "options": [],
       "keywords": [],
-      "subActions": [
-        {
-          "id": "sendToTinycast",
-          "title": "Tinycast",
-          "type": "applescript",
-          "icon": "icon.svg"
-        }
-      ]
+      "subActions": []
     },
     "io.appwrite.openclip": {
       "id": "io.appwrite.openclip",
@@ -4078,20 +4051,13 @@
       "author": "s010s",
       "version": "1.1.2",
       "minOpenClipVersion": "1.13.0",
-      "actionType": "Action Group",
+      "actionType": "AppleScript",
       "sourceURL": "https://github.com/ganeshmshetty/openclip-extensions/tree/main/raw/Bob.openclipext",
       "hasAuthoredReadme": true,
       "readmeMarkdown": "# Bob for OpenClip\n\nSelect text, click **Translate with Bob**, and read the translation in Bob's window near your pointer. Your existing Bob translation services and preferences remain in use.\n\n## Requirements\n\n- macOS with OpenClip **1.3.1 or later**.\n- [Bob](https://bobtranslate.com/), Mac App Store edition, installed separately. The `request` interface requires Bob 1.5.0 or later; tested with Bob **1.20.0** and OpenClip **1.3.1**.\n- OpenClip's Accessibility permission for text selection. On first use, allow OpenClip to control Bob in the macOS Automation prompt.\n\n## Install\n\nDownload `Bob.openclipext.zip` from the [independent project's releases](https://github.com/s010s/openclip-bob/releases). Extract it and copy the entire `Bob.openclipext` directory into `~/.openclip/extensions/`. Reload or restart OpenClip, then enable **Translate with Bob** in Actions. OpenClip's Install File command can also import the ZIP.\n\nIf you installed the early local prototype (`local.openclip.bob`), remove that prototype in OpenClip before enabling this release to avoid duplicate buttons. The permanent identifier is `io.github.s010s.openclip.bob`.\n\n## What it does\n\nThe AppleScript receives `OPENCLIP_TEXT`, JSON-encodes the text, and calls Bob's documented `translateText` request with `windowLocation: \"mouse\"`. It returns an empty string so OpenClip does not paste Bob's API response into your document. No build tools or translation API keys are required by the extension.\n\n## Privacy\n\nThe extension sends the selected text to the installed Bob app through local Apple Events. It does not make network requests, collect analytics, store selected text, or read/write the clipboard. Bob may send text to the translation services you have configured. Their requirements and charges remain separate.\n\n## Troubleshooting\n\n- **No button:** reload or restart OpenClip and enable the extension in Actions.\n- **Automation denied / error -1743:** allow OpenClip to control Bob in System Settings → Privacy & Security → Automation.\n- **Bob not found:** install the Mac App Store edition with bundle identifier `com.hezongyidev.Bob`.\n\n## Source and support\n\n[Source, releases, and issues](https://github.com/s010s/openclip-bob) · [Bob integration documentation](https://bobtranslate.com/guide/integration/applescript.html)\n\nThe integration code is MIT licensed. The bundled Bob icon is adapted from the official Bob–PopClip integration and distributed under GPL-3.0; see [third-party attribution](THIRD_PARTY_NOTICES.md). No PopClip integration code is copied. This independent integration is not affiliated with or endorsed by Bob or OpenClip.",
       "options": [],
       "keywords": [],
-      "subActions": [
-        {
-          "id": "translate",
-          "title": "Translate with Bob",
-          "type": "applescript",
-          "icon": "icon.svg"
-        }
-      ]
+      "subActions": []
     }
   }
 }
