@@ -150,7 +150,7 @@ export function ClipsStrip() {
                 selectClip(index - 1);
               }
             }}
-            className="home-tabs nav-shell store-control inline-flex h-[42px] max-w-full items-stretch px-1"
+            className="home-tabs nav-shell store-control inline-flex h-[42px] max-w-full items-stretch overflow-x-auto px-1"
           >
             {CLIPS.map((clip, i) => {
               const active = i === index;
@@ -161,7 +161,7 @@ export function ClipsStrip() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => selectClip(i)}
-                  className={`nav-chip relative my-[3px] gap-1.5 self-stretch px-3.5 sm:px-4 ${
+                  className={`nav-chip relative my-[3px] shrink-0 gap-1.5 self-stretch whitespace-nowrap px-3.5 sm:px-4 ${
                     active ? 'nav-chip-active' : ''
                   }`}
                 >
