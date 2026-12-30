@@ -311,6 +311,13 @@ body {
   }
 }
 
+.home-tabs {
+  scrollbar-width: none;
+}
+.home-tabs::-webkit-scrollbar {
+  display: none;
+}
+
 @media (max-width: 479px) {
   .home-tabs .nav-chip { padding-inline: 10px; }
   .home-tabs svg { display: none; }

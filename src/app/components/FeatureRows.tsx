@@ -53,14 +53,14 @@ export default function FeatureRows() {
       >
         {/* 1. AI */}
         <article className="relative p-6 sm:p-8 md:p-10">
-          <div className="relative z-10 flex items-center justify-between gap-5 md:flex-col md:items-start md:gap-0">
-            <div className="min-w-0 flex-1 order-1 md:order-2">
+          <div className="relative z-10 flex flex-col items-start">
+            <div className="min-w-0 w-full order-2">
               <h2 className="section-title">AI, right at your cursor.</h2>
               <p className="section-sub mt-2.5">
                 Fix grammar, summarize, or translate the text you just selected. The result replaces it in place, with your own AI key or a local model.
               </p>
             </div>
-            <div className="shrink-0 order-2 md:order-1 md:mb-6 md:flex md:h-14 md:items-end">
+            <div className="shrink-0 order-1 mb-6 flex h-14 items-end">
               <AnimatedAiIcon inFocus={inFocus} />
             </div>
           </div>
@@ -68,14 +68,14 @@ export default function FeatureRows() {
 
         {/* 2. Shortcut */}
         <article className="relative p-6 sm:p-8 md:p-10">
-          <div className="relative z-10 flex items-center justify-between gap-5 md:flex-col md:items-start md:gap-0">
-            <div className="min-w-0 flex-1 order-1 md:order-2">
+          <div className="relative z-10 flex flex-col items-start">
+            <div className="min-w-0 w-full order-2">
               <h2 className="section-title">One shortcut, every action.</h2>
               <p className="section-sub mt-2.5">
                 Press it, type a few letters, and run any action or extension, or solve quick math like 12% of 340.
               </p>
             </div>
-            <div className="shrink-0 order-2 md:order-1 md:mb-6 md:flex md:h-14 md:items-end">
+            <div className="shrink-0 order-1 mb-6 flex h-14 items-end">
               <PaletteVisual inFocus={inFocus} />
             </div>
           </div>
