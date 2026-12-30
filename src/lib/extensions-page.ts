@@ -38,7 +38,7 @@ export function buildExtensionsPage(
 ): ExtensionsPageResponse {
   const byId = new Map(catalog.map((e) => [e.id.toLowerCase(), e]));
 
-  // 1. Featured items driven by published/featured.json
+  // 1. Featured items driven by the shared catalog's featured list
   const featured = featuredIDs.map((id) => byId.get(id.toLowerCase())).filter(
     (e): e is ExtensionItem => Boolean(e)
   );

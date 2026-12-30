@@ -1,61 +1,76 @@
-import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, copyFileSync, rmSync, mkdtempSync } from 'fs';
+/**
+ * Syncs the shared extension catalog published by openclip-extensions on GitHub
+ * Pages into the website's build-time data:
+ *
+ * - Fetches catalog.json (listing fields, downloads, featured ids) and each
+ *   extension's details/<id>.json (README, options, requirements, sub-actions).
+ * - Writes src/docs/data/extensionsData.json in the same shape the store reads.
+ * - Mirrors the published icons into public/icons/extensions so the site serves
+ *   them from its own origin, pruning icons that are no longer in the catalog.
+ *
+ * Falls back to the committed extensionsData.json when the catalog is unreachable.
+ */
+import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync } from 'fs';
 import { join, resolve } from 'path';
 import { createHash } from 'crypto';
-import { spawnSync } from 'child_process';
-import { tmpdir } from 'os';
 
-const EXTENSIONS_ARCHIVE_URL =
-  'https://codeload.github.com/ganeshmshetty/openclip-extensions/tar.gz/refs/heads/main';
+const CATALOG_URL = 'https://ganeshmshetty.github.io/openclip-extensions/catalog.json';
+const RAW_ICONS_URL =
+  'https://raw.githubusercontent.com/ganeshmshetty/openclip-extensions/main/published/icons';
+const SUPPORTED_SCHEMA_VERSION = 1;
+const ATTEMPTS = 3;
+const ICON_CONCURRENCY = 8;
 const githubToken = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
 
-async function downloadExtensionsArchive(): Promise<{ root: string; extensionsRoot: string }> {
-  const headers: HeadersInit = { 'User-Agent': 'OpenClip-Web-Build' };
-  if (githubToken) headers.Authorization = `Bearer ${githubToken}`;
+interface CatalogExtension {
+  id: string;
+  name?: string;
+  description?: string;
+  author?: string;
+  version?: string;
+  minOpenClipVersion?: string;
+  icon?: string;
+  iconURL?: string;
+  downloadCount?: number;
+  downloadURL?: string;
+  sha256?: string;
+  sizeBytes?: number;
+  publishedAt?: string;
+  addedAt?: string;
+  keywords?: string[];
+  details?: string;
+}
 
-  let lastError: unknown;
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    let root: string | undefined;
-    try {
-      const res = await fetch(EXTENSIONS_ARCHIVE_URL, {
-        headers,
-        signal: AbortSignal.timeout(30000),
-      });
-      if (!res.ok) throw new Error(`GitHub returned ${res.status}`);
-      const archive = Buffer.from(await res.arrayBuffer());
-      if (archive.length === 0) throw new Error('GitHub returned an empty archive');
+interface CatalogPayload {
+  schemaVersion?: number;
+  generatedAt?: string;
+  featured?: string[];
+  extensions?: CatalogExtension[];
+}
 
-      root = mkdtempSync(join(tmpdir(), 'openclip-extensions-'));
-      const archivePath = join(root, 'extensions.tar.gz');
-      const extensionsRoot = join(root, 'extensions');
-      mkdirSync(extensionsRoot, { recursive: true });
-      writeFileSync(archivePath, archive);
-
-      const tar = spawnSync('tar', ['-xf', archivePath, '-C', extensionsRoot, '--strip-components=1'], {
-        encoding: 'utf-8',
-      });
-      if (tar.error) throw tar.error;
-      if (tar.status !== 0) {
-        throw new Error(`tar exited with ${tar.status}: ${tar.stderr?.trim() || ''}`);
-      }
-      rmSync(archivePath, { force: true });
-      if (!existsSync(join(extensionsRoot, 'raw'))) {
-        throw new Error('archive does not contain raw/');
-      }
-      return { root, extensionsRoot };
-    } catch (err) {
-      if (root) rmSync(root, { recursive: true, force: true });
-      lastError = err;
-      if (attempt < 3) await new Promise((r) => setTimeout(r, 1000 * attempt));
-    }
-  }
-  throw lastError instanceof Error ? lastError : new Error(String(lastError));
+interface DetailsPayload {
+  schemaVersion?: number;
+  id?: string;
+  name?: string;
+  description?: string;
+  author?: string;
+  version?: string;
+  minOpenClipVersion?: string;
+  actionType?: string;
+  sourceURL?: string;
+  hasAuthoredReadme?: boolean;
+  readmeMarkdown?: string;
+  options?: SyncedOption[];
+  requirements?: SyncedRequirements;
+  subActions?: SyncedSubAction[];
+  files?: string[];
 }
 
 export interface SyncedOption {
   identifier: string;
   label?: string;
   type?: string;
-  default?: any;
+  default?: unknown;
   values?: string[];
   description?: string;
 }
@@ -66,6 +81,14 @@ export interface SyncedSubAction {
   type: string;
   icon?: string;
   description?: string;
+}
+
+export interface SyncedRequirements {
+  regex?: string;
+  regexNegated?: boolean;
+  minLength?: number;
+  maxLength?: number;
+  [key: string]: unknown;
 }
 
 export interface SyncedExtensionData {
@@ -81,87 +104,69 @@ export interface SyncedExtensionData {
   hasAuthoredReadme: boolean;
   readmeMarkdown: string;
   options: SyncedOption[];
-  requirements?: {
-    regex?: string;
-    regexNegated?: boolean;
-    minLength?: number;
-    maxLength?: number;
-  };
+  requirements?: SyncedRequirements;
   keywords: string[];
   subActions: SyncedSubAction[];
 }
 
-function loadEnglishLocale(dirPath: string): Record<string, string> | undefined {
-  const enPath = join(dirPath, 'locales', 'en.json');
-  if (!existsSync(enPath)) return undefined;
-  try {
-    const parsed = JSON.parse(readFileSync(enPath, 'utf-8'));
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return parsed as Record<string, string>;
+async function fetchWithRetry(url: string, label: string, timeoutMs = 30000): Promise<Response> {
+  const headers: HeadersInit = { 'User-Agent': 'OpenClip-Web-Build' };
+  if (githubToken) headers.Authorization = `Bearer ${githubToken}`;
+
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+    try {
+      const res = await fetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
+      if (res.ok) return res;
+      lastError = new Error(`HTTP ${res.status}`);
+      if (res.status === 404) break;
+    } catch (err) {
+      lastError = err;
     }
-  } catch {}
-  return undefined;
+    if (attempt < ATTEMPTS) await new Promise((r) => setTimeout(r, 1000 * attempt));
+  }
+  throw new Error(`${label} fetch failed: ${(lastError as Error).message}`);
 }
 
-function resolveText(val: any, enLocale?: Record<string, string>): string {
-  if (!val) return '';
-  if (typeof val === 'string') {
-    const trimmed = val.trim();
-    if (enLocale && trimmed.length >= 3 && trimmed.startsWith('%') && trimmed.endsWith('%')) {
-      const key = trimmed.slice(1, -1);
-      if (typeof enLocale[key] === 'string' && enLocale[key].trim()) {
-        return enLocale[key].trim();
-      }
+async function mapLimit<T, R>(items: T[], limit: number, worker: (item: T, index: number) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await worker(items[index], index);
     }
-    return trimmed;
-  }
-  if (typeof val === 'object') {
-    if (typeof val.en === 'string' && val.en.trim()) return val.en.trim();
-    for (const k of Object.keys(val)) {
-      if (typeof val[k] === 'string' && val[k].trim()) return val[k].trim();
-    }
-  }
-  return '';
+  });
+  await Promise.all(runners);
+  return results;
 }
 
-function determineActionType(manifest: any): string {
-  const action = manifest.action;
-  const actions = manifest.actions;
-
-  if (action?.type) {
-    switch (action.type.toLowerCase()) {
-      case 'javascript':
-        return 'JavaScript';
-      case 'shell':
-        return 'Shell Script';
-      case 'applescript':
-        return 'AppleScript';
-      case 'url':
-        return 'URL Template';
-      case 'keypress':
-        return 'Keypress Simulation';
-      case 'shortcut':
-        return 'macOS Shortcut';
-      case 'group':
-        return 'Action Group';
-      case 'service':
-        return 'macOS Service';
-      default:
-        return action.type.charAt(0).toUpperCase() + action.type.slice(1);
-    }
+async function fetchCatalog(): Promise<CatalogExtension[]> {
+  const payload = (await (await fetchWithRetry(CATALOG_URL, 'catalog.json')).json()) as CatalogPayload;
+  if (payload?.schemaVersion !== SUPPORTED_SCHEMA_VERSION) {
+    throw new Error(
+      `catalog.json has unsupported schemaVersion ${String(payload?.schemaVersion)} (expected ${SUPPORTED_SCHEMA_VERSION})`
+    );
   }
-
-  if (action?.url) return 'URL Template';
-  if (typeof action?.script === 'string') {
-    if (action.script.endsWith('.js')) return 'JavaScript';
-    if (action.script.endsWith('.sh') || action.script.endsWith('.zsh')) return 'Shell Script';
-    if (action.script.endsWith('.applescript') || action.script.endsWith('.scpt')) return 'AppleScript';
-    if (action.script.endsWith('.py')) return 'Python Script';
+  if (!Array.isArray(payload.extensions) || payload.extensions.length === 0) {
+    throw new Error('catalog.json has no extensions');
   }
-  if (actions && Array.isArray(actions)) return 'Action Group';
-  if (action?.keyCodes || action?.keyEquivalent) return 'Keypress Simulation';
+  return payload.extensions.filter((item) => item && typeof item.id === 'string' && item.id.trim() !== '');
+}
 
-  return 'Native Action';
+async function fetchDetails(item: CatalogExtension): Promise<DetailsPayload> {
+  const path = item.details || `details/${item.id}.json`;
+  const url = new URL(path, CATALOG_URL).toString();
+  return (await (await fetchWithRetry(url, `details for ${item.id}`)).json()) as DetailsPayload;
+}
+
+function pkgNameFrom(item: CatalogExtension): string {
+  if (item.downloadURL) {
+    const match = item.downloadURL.match(/\/([^/]+)\.zip$/);
+    if (match && match[1]) return decodeURIComponent(match[1]);
+  }
+  const suffix = item.id.split('.').pop() || item.id;
+  return `${suffix}.openclipext`;
 }
 
 function synthesizeReadme(data: {
@@ -172,13 +177,12 @@ function synthesizeReadme(data: {
   minOpenClipVersion: string;
   actionType: string;
   options: SyncedOption[];
-  requirements?: any;
+  requirements?: SyncedRequirements;
   subActions: SyncedSubAction[];
   keywords: string[];
 }): string {
   const lines: string[] = [];
 
-  // Title and Description
   lines.push(`# ${data.name}`);
   lines.push('');
   if (data.description) {
@@ -186,7 +190,6 @@ function synthesizeReadme(data: {
     lines.push('');
   }
 
-  // Overview
   lines.push('## Overview');
   lines.push('');
   lines.push(`- **Action Engine**: ${data.actionType}`);
@@ -196,7 +199,6 @@ function synthesizeReadme(data: {
   lines.push('- **Platform Compatibility**: macOS 14+ (Sonoma & Sequoia)');
   lines.push('');
 
-  // Sub-Actions (if Action Group)
   if (data.subActions && data.subActions.length > 0) {
     lines.push('## Included Sub-Actions');
     lines.push('');
@@ -209,7 +211,6 @@ function synthesizeReadme(data: {
     lines.push('');
   }
 
-  // Configuration Options
   if (data.options && data.options.length > 0) {
     lines.push('## Configuration Options');
     lines.push('');
@@ -236,7 +237,6 @@ function synthesizeReadme(data: {
     lines.push('');
   }
 
-  // Trigger Requirements
   if (data.requirements) {
     const reqs: string[] = [];
     if (data.requirements.regex) {
@@ -259,7 +259,6 @@ function synthesizeReadme(data: {
     }
   }
 
-  // How to Use
   lines.push('## How to Use');
   lines.push('');
   lines.push(`1. Select text in any macOS application (Safari, Notes, Messages, Terminal, Xcode, etc.).`);
@@ -268,6 +267,161 @@ function synthesizeReadme(data: {
   lines.push('');
 
   return lines.join('\n');
+}
+
+function normalizeOptions(detail: DetailsPayload): SyncedOption[] {
+  if (!Array.isArray(detail.options)) return [];
+  return detail.options
+    .filter((o) => o && typeof o.identifier === 'string')
+    .map((o) => ({
+      identifier: o.identifier,
+      label: o.label || o.identifier,
+      type: o.type || 'string',
+      default: o.default,
+      values: Array.isArray(o.values) ? o.values : undefined,
+      description: o.description || '',
+    }));
+}
+
+function normalizeSubActions(detail: DetailsPayload): SyncedSubAction[] {
+  if (!Array.isArray(detail.subActions)) return [];
+  return detail.subActions
+    .filter((sa) => sa && typeof sa === 'object')
+    .map((sa) => ({
+      id: sa.id,
+      title: sa.title || sa.id || 'Action',
+      type: sa.type || 'action',
+      icon: sa.icon,
+      ...(sa.description ? { description: sa.description } : {}),
+    }));
+}
+
+function buildExtension(item: CatalogExtension, detail: DetailsPayload): SyncedExtensionData {
+  const id = item.id;
+  const pkgName = pkgNameFrom(item);
+  const name = detail.name || item.name || id.split('.').pop() || id;
+  const description = detail.description ?? item.description ?? '';
+  const author = detail.author || item.author || 'OpenClip Team';
+  const version = detail.version || item.version || '1.0.0';
+  const minOpenClipVersion = detail.minOpenClipVersion || item.minOpenClipVersion || '1.0.0';
+  const actionType = detail.actionType || 'Native Action';
+  const options = normalizeOptions(detail);
+  const subActions = normalizeSubActions(detail);
+  const requirements = detail.requirements;
+  const keywords = Array.isArray(item.keywords)
+    ? item.keywords
+    : Array.isArray((detail as { keywords?: unknown }).keywords)
+      ? ((detail as { keywords: string[] }).keywords)
+      : [];
+
+  const authored = typeof detail.readmeMarkdown === 'string' ? detail.readmeMarkdown.trim() : '';
+  const hasAuthoredReadme = authored.length > 0 && detail.hasAuthoredReadme !== false;
+  const readmeMarkdown =
+    authored ||
+    synthesizeReadme({
+      name,
+      description,
+      author,
+      version,
+      minOpenClipVersion,
+      actionType,
+      options,
+      requirements,
+      subActions,
+      keywords,
+    });
+
+  return {
+    id,
+    pkgName,
+    name,
+    description,
+    author,
+    version,
+    minOpenClipVersion,
+    actionType,
+    sourceURL:
+      detail.sourceURL ||
+      `https://github.com/ganeshmshetty/openclip-extensions/tree/main/raw/${pkgName}`,
+    hasAuthoredReadme,
+    readmeMarkdown,
+    options,
+    requirements,
+    keywords,
+    subActions,
+  };
+}
+
+async function fetchIcon(item: CatalogExtension): Promise<string | null> {
+  const id = item.id.toLowerCase();
+  const sources = [`${RAW_ICONS_URL}/${encodeURIComponent(id)}.svg`];
+  if (item.iconURL) sources.push(item.iconURL);
+
+  for (const url of sources) {
+    try {
+      const svg = await (await fetchWithRetry(url, `icon ${id}`, 20000)).text();
+      if (svg.trim().startsWith('<svg')) return svg;
+    } catch {}
+  }
+  return null;
+}
+
+async function syncIcons(catalog: CatalogExtension[], webRoot: string): Promise<string[]> {
+  const targetDir = join(webRoot, 'public/icons/extensions');
+  mkdirSync(targetDir, { recursive: true });
+
+  const catalogIds = new Set(catalog.map((item) => item.id.toLowerCase()));
+  let pruned = 0;
+  for (const file of readdirSync(targetDir)) {
+    if (file.endsWith('.svg') && !catalogIds.has(file.slice(0, -4).toLowerCase())) {
+      rmSync(join(targetDir, file), { force: true });
+      pruned += 1;
+    }
+  }
+
+  let downloaded = 0;
+  let unchanged = 0;
+  let keptExisting = 0;
+  const failed: string[] = [];
+
+  await mapLimit(catalog, ICON_CONCURRENCY, async (item) => {
+    const id = item.id.toLowerCase();
+    const file = join(targetDir, `${id}.svg`);
+    const svg = await fetchIcon(item);
+    if (!svg) {
+      if (existsSync(file)) {
+        keptExisting += 1;
+      } else {
+        failed.push(id);
+      }
+      return;
+    }
+    if (existsSync(file) && readFileSync(file, 'utf-8') === svg) {
+      unchanged += 1;
+      return;
+    }
+    writeFileSync(file, svg);
+    downloaded += 1;
+  });
+
+  const icons = readdirSync(targetDir)
+    .filter((file) => file.endsWith('.svg'))
+    .map((file) => file.slice(0, -4).toLowerCase())
+    .sort();
+
+  console.log(
+    `[Extensions Sync] ✓ ${icons.length} icons in public/icons/extensions` +
+      ` (${downloaded} updated, ${unchanged} unchanged` +
+      (keptExisting ? `, ${keptExisting} kept after download failure` : '') +
+      (pruned ? `, ${pruned} pruned` : '') +
+      ')'
+  );
+  if (failed.length > 0) {
+    console.warn(
+      `[Extensions Sync] ⚠ ${failed.length} icon(s) unavailable; retaining /api/v1/icon fallback: ${failed.slice(0, 5).join(', ')}${failed.length > 5 ? ', …' : ''}`
+    );
+  }
+  return icons;
 }
 
 export async function syncExtensions(): Promise<void> {
@@ -279,8 +433,7 @@ export async function syncExtensions(): Promise<void> {
     mkdirSync(outputDir, { recursive: true });
   }
 
-  // Fallback cache if GitHub is unavailable.
-  let existingMap = new Map<string, SyncedExtensionData>();
+  const existingMap = new Map<string, SyncedExtensionData>();
   if (existsSync(outputFile)) {
     try {
       const existingData = JSON.parse(readFileSync(outputFile, 'utf-8'));
@@ -292,233 +445,53 @@ export async function syncExtensions(): Promise<void> {
     } catch {}
   }
 
-  let archiveRoot: string;
-  let extensionsRoot: string;
+  let catalog: CatalogExtension[];
   try {
-    const archive = await downloadExtensionsArchive();
-    archiveRoot = archive.root;
-    extensionsRoot = archive.extensionsRoot;
+    catalog = await fetchCatalog();
   } catch (err) {
     console.warn(`[Extensions Sync] ⚠ ${(err as Error).message}; using cached data.`);
     if (existingMap.size > 0) return;
-    throw new Error('No extension data available from GitHub and no cached extensionsData.json', { cause: err });
+    throw new Error('No extension data available from GitHub Pages and no cached extensionsData.json', {
+      cause: err,
+    });
   }
 
-  try {
-    const results: Record<string, SyncedExtensionData> = {};
-    const extensionsRawDir = join(extensionsRoot, 'raw');
-    console.log('[Extensions Sync] Scanning extensions from GitHub archive...');
-    const entries = readdirSync(extensionsRawDir);
-
-    const catalogPath = join(extensionsRoot, 'published/catalog.json');
-    const publishedIds = new Set<string>();
-    if (existsSync(catalogPath)) {
-      try {
-        const cat = JSON.parse(readFileSync(catalogPath, 'utf-8'));
-        if (Array.isArray(cat.extensions)) {
-          for (const item of cat.extensions) {
-            if (item.id) publishedIds.add(String(item.id).toLowerCase());
-          }
-        }
-      } catch {}
+  console.log(`[Extensions Sync] Fetched shared catalog with ${catalog.length} extensions`);
+  const results: Record<string, SyncedExtensionData> = {};
+  await mapLimit(catalog, ICON_CONCURRENCY, async (item) => {
+    try {
+      const detail = await fetchDetails(item);
+      const data = buildExtension(item, detail);
+      results[data.id.toLowerCase()] = data;
+      results[data.id] = data;
+    } catch (err) {
+      console.error(`[Extensions Sync] Error processing ${item.id}:`, err);
     }
+  });
 
-    for (const dirName of entries) {
-      const dirPath = join(extensionsRawDir, dirName);
-      if (!statSync(dirPath).isDirectory()) continue;
-
-      const manifestPath = join(dirPath, 'openclip.json');
-      if (!existsSync(manifestPath)) continue;
-
-      try {
-        const manifestRaw = readFileSync(manifestPath, 'utf-8');
-        const manifest = JSON.parse(manifestRaw);
-
-        let identifier = manifest.identifier;
-        if (!identifier) {
-          identifier = `com.openclip.${dirName.replace(/\.openclipext$/, '').toLowerCase()}`;
-        }
-
-        if (publishedIds.size > 0 && !publishedIds.has(identifier.toLowerCase())) {
-          continue;
-        }
-
-        const enLocale = loadEnglishLocale(dirPath);
-        const name =
-          resolveText(manifest.name, enLocale) ||
-          resolveText(manifest.action?.title, enLocale) ||
-          resolveText(manifest.actions?.[0]?.title, enLocale) ||
-          dirName.replace(/\.openclipext$/, '');
-
-        const description = resolveText(manifest.description, enLocale);
-        const author = manifest.author || 'OpenClip Team';
-        const version = manifest.version || '1.0.0';
-        const minOpenClipVersion = manifest.minOpenClipVersion || '1.0.0';
-        const keywords = Array.isArray(manifest.keywords) ? manifest.keywords : [];
-        const options: SyncedOption[] = Array.isArray(manifest.options)
-          ? manifest.options.map((o: any) => ({
-              identifier: o.identifier,
-              label: resolveText(o.label, enLocale) || o.identifier,
-              type: o.type || 'string',
-              default: o.default,
-              values: Array.isArray(o.choices)
-                ? o.choices.map((c: any) => resolveText(c?.label, enLocale) || String(c?.value ?? ''))
-                : (Array.isArray(o.values) ? o.values : undefined),
-              description: resolveText(o.description, enLocale),
-            }))
-          : [];
-
-        const actionType = determineActionType(manifest);
-
-        // Sub-actions
-        const subActions: SyncedSubAction[] = [];
-        if (manifest.action?.type === 'group' && Array.isArray(manifest.action.subActions)) {
-          for (const sa of manifest.action.subActions) {
-            subActions.push({
-              id: sa.id,
-              title: resolveText(sa.title, enLocale) || sa.id || 'Action',
-              type: sa.type || 'shell',
-              icon: sa.icon,
-            });
-          }
-        } else if (Array.isArray(manifest.actions)) {
-          for (const sa of manifest.actions) {
-            subActions.push({
-              id: sa.identifier || sa.id,
-              title: resolveText(sa.title, enLocale) || sa.identifier || 'Action',
-              type: sa.type || 'action',
-              icon: sa.icon,
-            });
-          }
-        }
-
-        const requirements = manifest.requirements || manifest.action?.requirements;
-
-        const readmePath = join(dirPath, 'README.md');
-        let hasAuthoredReadme = false;
-        let readmeMarkdown = '';
-
-        if (existsSync(readmePath)) {
-          const content = readFileSync(readmePath, 'utf-8').trim();
-          if (content.length > 0) {
-            hasAuthoredReadme = true;
-            readmeMarkdown = content;
-          }
-        }
-
-        if (!readmeMarkdown) {
-          readmeMarkdown = synthesizeReadme({
-            name,
-            description,
-            author,
-            version,
-            minOpenClipVersion,
-            actionType,
-            options,
-            requirements,
-            subActions,
-            keywords,
-          });
-        }
-
-        const sourceURL = `https://github.com/ganeshmshetty/openclip-extensions/tree/main/raw/${dirName}`;
-
-        const data: SyncedExtensionData = {
-          id: identifier,
-          pkgName: dirName,
-          name,
-          description,
-          author,
-          version,
-          minOpenClipVersion,
-          actionType,
-          sourceURL,
-          hasAuthoredReadme,
-          readmeMarkdown,
-          options,
-          requirements,
-          keywords,
-          subActions,
-        };
-
-        results[identifier.toLowerCase()] = data;
-        results[identifier] = data;
-      } catch (err) {
-        console.error(`[Extensions Sync] Error processing ${dirName}:`, err);
-      }
+  const builtCount = Object.keys(results).length;
+  if (builtCount === 0) {
+    if (existingMap.size > 0) {
+      console.warn('[Extensions Sync] ⚠ No extension details fetched; using cached data.');
+      return;
     }
-
-    const sortedResults = Object.fromEntries(
-      Object.entries(results).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    );
-    const payload = {
-      count: Object.keys(sortedResults).length,
-      // Icons actually copied into public/icons/extensions. The live catalog can be
-      // newer than the synced archive, so this tells the store which icons it
-      // can serve statically and which need the same-origin proxy.
-      icons: listPublishedIcons(extensionsRoot, webRoot),
-      extensions: sortedResults,
-    };
-
-    writeFileSync(outputFile, JSON.stringify(payload, null, 2), 'utf-8');
-    console.log(`[Extensions Sync] ✓ Successfully synchronized ${Object.keys(results).length} extensions to ${outputFile}`);
-
-    copyPublishedIcons(extensionsRoot, webRoot);
-  } finally {
-    rmSync(archiveRoot, { recursive: true, force: true });
-  }
-}
-
-/**
- * Copies the published monochrome icons into `public/` so the store serves them
- * from its own origin. They used to be fetched by the browser from
- * cdn.jsdelivr.net — 130+ third-party requests on every store visit.
- *
- * When GitHub is unreachable, the committed copies in public/icons/extensions are kept.
- */
-/**
- * Ids with a local icon file, lower-cased. Empty when the archive is absent,
- * where the committed `public/icons/extensions` copies are used instead.
- */
-function listPublishedIcons(extensionsRoot: string, webRoot: string): string[] {
-  const dir = join(extensionsRoot, 'published/icons');
-  const targetDir = join(webRoot, 'public/icons/extensions');
-  const source = existsSync(dir) ? dir : targetDir;
-  if (!existsSync(source)) return [];
-  return readdirSync(source)
-    .filter((file) => file.endsWith('.svg'))
-    .map((file) => file.slice(0, -4).toLowerCase())
-    .sort();
-}
-
-function copyPublishedIcons(extensionsRoot: string, webRoot: string) {
-  const sourceDir = join(extensionsRoot, 'published/icons');
-  const targetDir = join(webRoot, 'public/icons/extensions');
-
-  if (!existsSync(sourceDir)) {
-    console.log('[Extensions Sync] · No published icons in archive; keeping committed copies in public/icons/extensions.');
-    return;
+    throw new Error('No extension details could be fetched and no cached extensionsData.json');
   }
 
-  mkdirSync(targetDir, { recursive: true });
+  const icons = await syncIcons(catalog, webRoot);
+  const sortedResults = Object.fromEntries(
+    Object.entries(results).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  );
+  const uniqueCount = new Set(Object.keys(results).map((key) => key.toLowerCase())).size;
+  const payload = {
+    count: uniqueCount,
+    icons,
+    extensions: sortedResults,
+  };
 
-  const sourceFiles = readdirSync(sourceDir).filter((file) => file.endsWith('.svg'));
-  for (const file of sourceFiles) {
-    copyFileSync(join(sourceDir, file), join(targetDir, file));
-  }
-
-  const keep = new Set(sourceFiles);
-  let removed = 0;
-  for (const file of readdirSync(targetDir)) {
-    if (file.endsWith('.svg') && !keep.has(file)) {
-      rmSync(join(targetDir, file), { force: true });
-      removed += 1;
-    }
-  }
-
+  writeFileSync(outputFile, JSON.stringify(payload, null, 2), 'utf-8');
   console.log(
-    `[Extensions Sync] ✓ Copied ${sourceFiles.length} icons to public/icons/extensions` +
-      (removed ? ` (pruned ${removed} stale)` : '')
+    `[Extensions Sync] ✓ Successfully synchronized ${uniqueCount} extensions to ${outputFile}`
   );
 }
 

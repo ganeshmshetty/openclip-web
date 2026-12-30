@@ -2,25 +2,29 @@
  * Bakes the extension store into the build, so nothing about it runs at request
  * time (the site is a static export; see worker.ts):
  *
- * 1. Icons: any catalog extension without a local icon in public/icons/extensions
+ * 1. Fetches the shared catalog.json published by openclip-extensions on GitHub
+ *    Pages (the single source for listings, download counts, keywords, featured
+ *    ids and metadata) and validates its schema version.
+ * 2. Icons: any catalog extension without a local icon in public/icons/extensions
  *    is downloaded from openclip-extensions and the icon hash map is refreshed, so
  *    every `iconURL` points at a static file instead of the /api/v1/icon proxy.
- * 2. public/_api/extensions/catalog.json: the merged catalog (download counts +
- *    synced README/manifest metadata), featured ids and the site origin. The pages read it at build
- *    time and the Worker reads it for search, so both use one snapshot.
- * 3. public/_api/extensions/limit-<N>/page-<P>.json for every PREBUILT_LIMITS value,
+ * 3. public/_api/extensions/catalog.json: the merged catalog (shared catalog +
+ *    detail metadata synced from the same publish artifacts), featured ids and the
+ *    site origin. The pages read it at build time and the Worker reads it for
+ *    search, so both use one snapshot.
+ * 4. public/_api/extensions/limit-<N>/page-<P>.json for every PREBUILT_LIMITS value,
  *    plus an out-of-range.json per limit for pages past the end. Built with the
  *    same pure functions the Worker uses for search (mergeCatalog +
  *    buildExtensionsPage), so the bytes match.
  *
- * Freshness: every catalog or stats change rebuilds the site through the
+ * Freshness: every catalog change rebuilds the site through the
  * openclip-extensions sync workflow and its commit to main.
  *
- * The catalog and stats never fall back: if either can't be fetched, the build
- * fails, so a deploy never bakes an empty store or zeroed counts. featured.json keeps
- * the old runtime rule (missing, broken or empty means CURATED_FEATURED_IDS). A
- * missing icon only warns: that extension keeps the /api/v1/icon proxy URL.
- * Runs after sync-extensions (it reads the synced metadata that script writes).
+ * The catalog never falls back: if it can't be fetched or is malformed, the build
+ * fails, so a deploy never bakes an empty store. A missing or empty featured list
+ * falls back to CURATED_FEATURED_IDS. A missing icon only warns: that extension
+ * keeps the /api/v1/icon proxy URL. Runs after sync-extensions (it reads the
+ * synced metadata that script writes).
  */
 import { createHash } from 'crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
@@ -39,11 +43,16 @@ const PUBLIC_DIR = join(__dirname, '../public');
 const ICONS_DIR = join(PUBLIC_DIR, 'icons/extensions');
 const ICON_HASHES_FILE = join(__dirname, '../src/lib/extension-icon-hashes.json');
 const ATTEMPTS = 3;
+const SUPPORTED_SCHEMA_VERSION = 1;
 
 const REPO = 'ganeshmshetty/openclip-extensions';
-const RAW = `https://raw.githubusercontent.com/${REPO}/main/published`;
+const CATALOG_URL = 'https://ganeshmshetty.github.io/openclip-extensions/catalog.json';
+const RAW_ICONS_URL = `https://raw.githubusercontent.com/${REPO}/main/published/icons`;
 const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
-const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
+const headers: HeadersInit = {
+  'User-Agent': 'OpenClip-Web-Build',
+  ...(token ? { Authorization: `Bearer ${token}` } : {}),
+};
 
 async function fetchWithRetry(url: string, label: string): Promise<Response> {
   let lastError: unknown;
@@ -61,13 +70,17 @@ async function fetchWithRetry(url: string, label: string): Promise<Response> {
   throw new Error(`[ExtensionsAPI] ${label} fetch failed: ${(lastError as Error).message}`);
 }
 
-async function fetchFeatured(): Promise<unknown> {
-  try {
-    return await (await fetchWithRetry(`${RAW}/featured.json`, 'featured.json')).json();
-  } catch (err) {
-    console.log(`${(err as Error).message}; using the curated featured list`);
-    return null;
+async function fetchSharedCatalog(): Promise<Record<string, unknown>> {
+  const payload = (await (await fetchWithRetry(CATALOG_URL, 'catalog.json')).json()) as Record<string, unknown>;
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    throw new Error('[ExtensionsAPI] catalog.json is not a JSON object');
   }
+  if (payload.schemaVersion !== SUPPORTED_SCHEMA_VERSION) {
+    throw new Error(
+      `[ExtensionsAPI] catalog.json has unsupported schemaVersion ${String(payload.schemaVersion)} (expected ${SUPPORTED_SCHEMA_VERSION})`
+    );
+  }
+  return payload;
 }
 
 /** Downloads icons the committed/synced set lacks; returns how many were added. */
@@ -80,7 +93,7 @@ async function bakeMissingIcons(ids: string[]): Promise<number> {
   await Promise.all(
     missing.map(async (id) => {
       try {
-        const svg = await (await fetchWithRetry(`${RAW}/icons/${id}.svg`, `icon ${id}`)).text();
+        const svg = await (await fetchWithRetry(`${RAW_ICONS_URL}/${id}.svg`, `icon ${id}`)).text();
         if (!svg.trim().startsWith('<svg')) throw new Error('not an SVG');
         writeFileSync(join(ICONS_DIR, `${id}.svg`), svg);
         added++;
@@ -110,19 +123,11 @@ function write(path: string, body: string) {
 }
 
 async function main() {
-  const [catalogData, statsData, featuredData] = await Promise.all([
-    fetchWithRetry(`${RAW}/catalog.json`, 'catalog.json').then((r) => r.json()),
-    fetchWithRetry(`${RAW}/extension-stats.json`, 'extension-stats.json').then((r) => r.json()),
-    fetchFeatured(),
-  ]);
+  const catalogData = await fetchSharedCatalog();
 
-  const extensions = (catalogData as { extensions?: ExtensionItem[] }).extensions;
+  const extensions = catalogData.extensions as ExtensionItem[] | undefined;
   if (!Array.isArray(extensions) || extensions.length === 0) {
     throw new Error('[ExtensionsAPI] catalog.json has no extensions; refusing to bake an empty store');
-  }
-  const downloads = (statsData as { downloads?: Record<string, number> }).downloads;
-  if (!downloads || typeof downloads !== 'object') {
-    throw new Error('[ExtensionsAPI] extension-stats.json has no downloads map; refusing to bake zeroed counts');
   }
 
   const addedIcons = await bakeMissingIcons(extensions.map((e) => e.id));
@@ -132,10 +137,10 @@ async function main() {
   const { buildExtensionsPage } = await import('../src/lib/extensions-page');
   const { siteUrl } = await import('../src/lib/site');
 
-  // Same rule as the old runtime loader: missing or empty means the curated defaults.
-  const parsedFeatured = parseFeaturedIds(featuredData);
+  // Same rule as the runtime loader: missing or empty means the curated defaults.
+  const parsedFeatured = parseFeaturedIds(catalogData.featured);
   const featuredIDs = parsedFeatured.length > 0 ? parsedFeatured : CURATED_FEATURED_IDS;
-  const catalog = mergeCatalog(extensions, downloads);
+  const catalog = mergeCatalog(extensions);
 
   rmSync(join(PUBLIC_DIR, PREBUILT_API_DIR), { recursive: true, force: true });
   write(PREBUILT_CATALOG_PATH, JSON.stringify({ siteUrl, featuredIDs, catalog }));
