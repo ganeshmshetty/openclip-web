@@ -181,7 +181,7 @@ export default function PopClipCompareContent() {
           </p>
 
           {/* CTA Buttons */}
-          <div className="mt-8 flex flex-row items-center justify-center gap-2.5 sm:gap-3 w-full px-2">
+          <div className="mt-8 flex flex-row flex-wrap items-center justify-center gap-2.5 sm:gap-3 w-full px-2">
             <a
               href="/download"
               onClick={(e) => {
